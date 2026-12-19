@@ -213,10 +213,11 @@ const DEMO_ANALYTICS: AnalyticsSnapshot = {
 };
 
 export default function AdminPage() {
+  const [adminUsername, setAdminUsername] = useState('');
   const [adminSecret, setAdminSecret] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [sessionToken, setSessionToken] = useState<string | null>(null);
-  const [demoMode, setDemoMode] = useState(false);
+  const demoMode = false;
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [rangeDays, setRangeDays] = useState<7 | 30 | 90>(30);
@@ -401,11 +402,15 @@ export default function AdminPage() {
       const res = await fetch(`${API_URL}/v1/admin/login`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ adminSecret: adminSecret.trim(), totpCode: totpCode.trim() }),
+        body: JSON.stringify({
+          username: adminUsername.trim(),
+          password: adminSecret.trim(),
+          ...(totpCode.trim() ? { totpCode: totpCode.trim() } : {}),
+        }),
       });
       const data = (await res.json()) as { sessionToken?: string; expiresAt?: string; error?: string };
       if (!res.ok || !data.sessionToken) {
-        setErrorMsg('Credenziali o codice 2FA TOTP non validi.');
+        setErrorMsg('Utente o password non validi.');
         return;
       }
       localStorage.setItem(SESSION_KEY, data.sessionToken);
@@ -413,7 +418,7 @@ export default function AdminPage() {
       setSessionToken(data.sessionToken);
       setStatusMsg('Accesso amministratore effettuato (sessione valida 8 ore).');
     } catch {
-      setErrorMsg('Server API non raggiungibile. Avvia apps/api oppure usa l’Anteprima Locale.');
+      setErrorMsg('Server API non raggiungibile. Riprova tra qualche secondo (Render potrebbe star avviando l’istanza).');
     } finally {
       setBusy(false);
     }
@@ -426,7 +431,6 @@ export default function AdminPage() {
     localStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(SESSION_EXP_KEY);
     setSessionToken(null);
-    setDemoMode(false);
     setStatusMsg(null);
   };
 
@@ -674,21 +678,35 @@ export default function AdminPage() {
 
           <form onSubmit={(e) => void handleLogin(e)} className="mt-5 space-y-3.5">
             <div>
-              <label className="mb-1 block text-xs font-medium text-kx-muted">Chiave Segreta Admin</label>
+              <label className="mb-1 block text-xs font-medium text-kx-muted">Utente Admin</label>
               <input
-                type="password"
+                type="text"
                 required
-                value={adminSecret}
-                onChange={(e) => setAdminSecret(e.target.value)}
-                placeholder="Inserisci chiave amministratore"
+                autoComplete="username"
+                value={adminUsername}
+                onChange={(e) => setAdminUsername(e.target.value)}
+                placeholder="es. gabryimp"
                 className="h-10 w-full rounded-kx border border-kx-border bg-kx-bg px-3 text-xs text-white focus:border-kx-accent focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-kx-muted">Codice 2FA (TOTP 6 cifre)</label>
+              <label className="mb-1 block text-xs font-medium text-kx-muted">Password</label>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={adminSecret}
+                onChange={(e) => setAdminSecret(e.target.value)}
+                placeholder="Inserisci la tua password admin"
+                className="h-10 w-full rounded-kx border border-kx-border bg-kx-bg px-3 text-xs text-white focus:border-kx-accent focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-kx-muted">
+                Codice 2FA <span className="text-[10px] text-kx-muted/70">(opzionale)</span>
+              </label>
               <input
                 type="text"
-                required
                 maxLength={6}
                 value={totpCode}
                 onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ''))}
@@ -704,17 +722,6 @@ export default function AdminPage() {
               {busy ? 'Verifica in corso...' : 'Accedi al Pannello'}
             </button>
           </form>
-
-          <div className="mt-5 border-t border-kx-border pt-4 text-center">
-            <button
-              type="button"
-              onClick={() => setDemoMode(true)}
-              className="inline-flex items-center gap-1.5 text-xs text-kx-muted hover:text-white"
-            >
-              <Eye className="h-3.5 w-3.5" />
-              Apri Anteprima Locale (senza API)
-            </button>
-          </div>
         </div>
       </div>
     );

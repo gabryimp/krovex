@@ -24,6 +24,10 @@ services:
         sync: false
       - key: ADMIN_API_SECRET
         sync: false
+      - key: ADMIN_USERNAME
+        value: gabryimp
+      - key: ADMIN_PASSWORD
+        sync: false
       - key: ADMIN_TOTP_SECRET
         sync: false
       - key: PADDLE_WEBHOOK_SECRET

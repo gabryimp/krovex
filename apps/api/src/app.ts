@@ -28,6 +28,9 @@ export interface ApiConfig {
   paddleWebhookSecret: string;
   adminSecret: string;
   adminTotpSecret: string;
+  adminUsername?: string;
+  adminPassword?: string;
+  adminRequireTotp?: boolean;
   botServiceToken?: string;
   jwtPrivateKeyPem?: string;
   jwtPublicKeyPem?: string;
@@ -654,20 +657,42 @@ export async function buildApp(
     '/v1/admin/login',
     { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } },
     async (req, reply) => {
-      const body = (req.body ?? {}) as { adminSecret?: string; totpCode?: string };
-      if (
-        typeof body.adminSecret !== 'string' ||
-        !safeEqual(body.adminSecret, config.adminSecret) ||
-        typeof body.totpCode !== 'string' ||
-        !verifyTotpCode(config.adminTotpSecret, body.totpCode)
-      ) {
+      const body = (req.body ?? {}) as {
+        username?: string;
+        password?: string;
+        adminSecret?: string;
+        totpCode?: string;
+      };
+      const expectedUser = (config.adminUsername ?? 'admin').trim().toLowerCase();
+      const expectedPass = config.adminPassword ?? config.adminSecret;
+      const requireTotp = Boolean(config.adminRequireTotp);
+
+      let authenticated = false;
+      let actorName = 'admin';
+
+      if (typeof body.username === 'string' && typeof body.password === 'string') {
+        const userOk = safeEqual(body.username.trim().toLowerCase(), expectedUser);
+        const passOk = safeEqual(body.password, expectedPass);
+        const totpProvided = typeof body.totpCode === 'string' && body.totpCode.trim().length > 0;
+        const totpOk = !requireTotp && !totpProvided
+          ? true
+          : typeof body.totpCode === 'string' && verifyTotpCode(config.adminTotpSecret, body.totpCode.trim());
+        authenticated = userOk && passOk && totpOk;
+        actorName = body.username.trim();
+      } else if (typeof body.adminSecret === 'string' && typeof body.totpCode === 'string') {
+        authenticated =
+          safeEqual(body.adminSecret, config.adminSecret) &&
+          verifyTotpCode(config.adminTotpSecret, body.totpCode);
+      }
+
+      if (!authenticated) {
         return reply.code(403).send({ error: 'INVALID_ADMIN_CREDENTIALS' });
       }
       const token = randomBytes(32).toString('hex');
       const expiresAt = Date.now() + ADMIN_SESSION_TTL_MS;
       adminSessions.set(token, { expiresAt });
       await repo.addAudit({
-        actor: 'admin',
+        actor: actorName,
         action: 'admin.session.login',
         target: '8h-session',
         metaJson: '{}',
