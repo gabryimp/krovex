@@ -685,7 +685,7 @@ export default function AdminPage() {
                 autoComplete="username"
                 value={adminUsername}
                 onChange={(e) => setAdminUsername(e.target.value)}
-                placeholder="es. gabryimp"
+                placeholder="Inserisci il tuo utente"
                 className="h-10 w-full rounded-kx border border-kx-border bg-kx-bg px-3 text-xs text-white focus:border-kx-accent focus:outline-none"
               />
             </div>
