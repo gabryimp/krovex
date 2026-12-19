@@ -140,6 +140,9 @@ export async function buildApp(
 
   const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
   const adminSessions = new Map<string, { expiresAt: number }>();
+  const adminFailedLogins = new Map<string, { count: number; lockedUntil: number }>();
+  const ADMIN_MAX_FAILED = 5;
+  const ADMIN_LOCKOUT_MS = 15 * 60 * 1000;
 
   const normalizeBlacklistHwid = (raw: string): string => {
     const trimmed = raw.trim();
@@ -657,6 +660,15 @@ export async function buildApp(
     '/v1/admin/login',
     { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } },
     async (req, reply) => {
+      const ipKey = hashIp(req);
+      const lock = adminFailedLogins.get(ipKey);
+      if (lock && lock.lockedUntil > Date.now()) {
+        return reply.code(429).send({ error: 'ADMIN_TEMPORARILY_LOCKED' });
+      }
+      if (lock && lock.lockedUntil > 0 && lock.lockedUntil <= Date.now()) {
+        adminFailedLogins.delete(ipKey);
+      }
+
       const body = (req.body ?? {}) as {
         username?: string;
         password?: string;
@@ -686,8 +698,22 @@ export async function buildApp(
       }
 
       if (!authenticated) {
+        const cur = adminFailedLogins.get(ipKey) ?? { count: 0, lockedUntil: 0 };
+        cur.count += 1;
+        if (cur.count >= ADMIN_MAX_FAILED) {
+          cur.lockedUntil = Date.now() + ADMIN_LOCKOUT_MS;
+          await repo.addAudit({
+            actor: actorName,
+            action: 'admin.login.lockout',
+            target: ipKey.slice(0, 12),
+            metaJson: JSON.stringify({ attempts: cur.count }),
+            ipHash: ipKey,
+          });
+        }
+        adminFailedLogins.set(ipKey, cur);
         return reply.code(403).send({ error: 'INVALID_ADMIN_CREDENTIALS' });
       }
+      adminFailedLogins.delete(ipKey);
       const token = randomBytes(32).toString('hex');
       const expiresAt = Date.now() + ADMIN_SESSION_TTL_MS;
       adminSessions.set(token, { expiresAt });
@@ -696,7 +722,7 @@ export async function buildApp(
         action: 'admin.session.login',
         target: '8h-session',
         metaJson: '{}',
-        ipHash: hashIp(req),
+        ipHash: ipKey,
       });
       return { ok: true, sessionToken: token, expiresAt: new Date(expiresAt).toISOString() };
     }
@@ -1041,7 +1067,10 @@ export async function buildApp(
     return { ok: true };
   });
 
-  app.post('/v1/admin/support/connect', async (req, reply) => {
+  app.post(
+    '/v1/admin/support/connect',
+    { config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } },
+    async (req, reply) => {
     if (!requireAdmin(req)) return reply.code(403).send({ error: 'ADMIN_AUTH_REQUIRED' });
     const code = String(((req.body ?? {}) as { code?: string }).code ?? '').trim();
     const sess = supportSessions.get(code);
@@ -1103,6 +1132,8 @@ export async function buildApp(
 
   // --- GDPR-Safe Live Website & Desktop Usage Analytics (Aggregated & Anonymous) ---
   const ONLINE_TTL_MS = 45_000;
+  const MAX_LIVE_SESSIONS = 2000;
+  const MAX_COUNTER_KEYS = 500;
   const liveWebSessions = new Map<string, { page: string; lang: string; lastSeen: number }>();
   const liveDesktopSessions = new Map<string, { page: string; lang: string; lastSeen: number }>();
   const eventCounters = {
@@ -1123,6 +1154,7 @@ export async function buildApp(
   }> = [];
 
   const bumpCounter = (map: Map<string, number>, key: string) => {
+    if (!map.has(key) && map.size >= MAX_COUNTER_KEYS) return;
     map.set(key, (map.get(key) ?? 0) + 1);
   };
 
@@ -1138,50 +1170,62 @@ export async function buildApp(
     for (const [k, v] of liveDesktopSessions) if (v.lastSeen < cutoff) liveDesktopSessions.delete(k);
   };
 
-  app.post('/v1/analytics/heartbeat', async (req, reply) => {
-    const schema = z.object({
-      source: z.enum(['web', 'desktop']),
-      sessionId: z.string().min(4).max(64),
-      page: z.string().max(64).default('/'),
-      lang: z.string().max(8).default('en'),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return reply.code(400).send({ error: 'INVALID_HEARTBEAT' });
-    const target = parsed.data.source === 'web' ? liveWebSessions : liveDesktopSessions;
-    const isNew = !target.has(parsed.data.sessionId);
-    target.set(parsed.data.sessionId, {
-      page: parsed.data.page,
-      lang: parsed.data.lang,
-      lastSeen: Date.now(),
-    });
-    if (isNew) {
-      bumpCounter(eventCounters.lang, parsed.data.lang.toLowerCase());
-      bumpCounter(eventCounters.page, `${parsed.data.source}:${parsed.data.page}`);
+  app.post(
+    '/v1/analytics/heartbeat',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const schema = z.object({
+        source: z.enum(['web', 'desktop']),
+        sessionId: z.string().min(4).max(64),
+        page: z.string().max(64).default('/'),
+        lang: z.string().max(8).default('en'),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: 'INVALID_HEARTBEAT' });
+      pruneLiveSessions();
+      const target = parsed.data.source === 'web' ? liveWebSessions : liveDesktopSessions;
+      const isNew = !target.has(parsed.data.sessionId);
+      if (isNew && target.size >= MAX_LIVE_SESSIONS) {
+        return { ok: true };
+      }
+      target.set(parsed.data.sessionId, {
+        page: parsed.data.page,
+        lang: parsed.data.lang,
+        lastSeen: Date.now(),
+      });
+      if (isNew) {
+        bumpCounter(eventCounters.lang, parsed.data.lang.toLowerCase());
+        bumpCounter(eventCounters.page, `${parsed.data.source}:${parsed.data.page}`);
+      }
+      return { ok: true };
     }
-    return { ok: true };
-  });
+  );
 
-  app.post('/v1/analytics/event', async (req, reply) => {
-    const schema = z.object({
-      source: z.enum(['web', 'desktop']),
-      category: z.enum(['page', 'tweak', 'preset', 'feature', 'download', 'simulator']),
-      name: z.string().trim().min(1).max(100),
-      lang: z.string().max(8).optional(),
-    });
-    const parsed = schema.safeParse(req.body);
-    if (!parsed.success) return reply.code(400).send({ error: 'INVALID_EVENT' });
-    bumpCounter(eventCounters[parsed.data.category], parsed.data.name);
-    if (parsed.data.lang) bumpCounter(eventCounters.lang, parsed.data.lang.toLowerCase());
-    totalTrackedEvents++;
-    recentAnalyticsEvents.unshift({
-      source: parsed.data.source,
-      category: parsed.data.category,
-      name: parsed.data.name,
-      at: new Date().toISOString(),
-    });
-    if (recentAnalyticsEvents.length > 25) recentAnalyticsEvents.pop();
-    return { ok: true };
-  });
+  app.post(
+    '/v1/analytics/event',
+    { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const schema = z.object({
+        source: z.enum(['web', 'desktop']),
+        category: z.enum(['page', 'tweak', 'preset', 'feature', 'download', 'simulator']),
+        name: z.string().trim().min(1).max(100),
+        lang: z.string().max(8).optional(),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: 'INVALID_EVENT' });
+      bumpCounter(eventCounters[parsed.data.category], parsed.data.name);
+      if (parsed.data.lang) bumpCounter(eventCounters.lang, parsed.data.lang.toLowerCase());
+      totalTrackedEvents++;
+      recentAnalyticsEvents.unshift({
+        source: parsed.data.source,
+        category: parsed.data.category,
+        name: parsed.data.name,
+        at: new Date().toISOString(),
+      });
+      if (recentAnalyticsEvents.length > 25) recentAnalyticsEvents.pop();
+      return { ok: true };
+    }
+  );
 
   app.get('/v1/admin/analytics', async (req, reply) => {
     if (!requireAdmin(req)) return reply.code(403).send({ error: 'ADMIN_AUTH_REQUIRED' });

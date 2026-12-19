@@ -32,7 +32,7 @@ const { app } = await buildApp(repo, {
   paddleWebhookSecret: requireSecret('PADDLE_WEBHOOK_SECRET', 'dev-paddle-secret'),
   adminSecret: requireSecret('ADMIN_API_SECRET', 'dev-admin-secret'),
   adminTotpSecret: requireSecret('ADMIN_TOTP_SECRET', 'JBSWY3DPEHPK3PXP'),
-  adminUsername: process.env['ADMIN_USERNAME']?.trim() || 'gabryimp',
+  adminUsername: process.env['ADMIN_USERNAME']?.trim() || 'admin',
   adminPassword: process.env['ADMIN_PASSWORD']?.trim() || undefined,
   adminRequireTotp: process.env['ADMIN_REQUIRE_TOTP'] === 'true',
   botServiceToken: requireSecret('BOT_SERVICE_TOKEN', 'dev-bot-service-token'),
