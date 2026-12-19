@@ -206,6 +206,7 @@ export default function AccountPage() {
         ok?: boolean;
         sessionToken?: string;
         user?: AuthUser;
+        verificationRequired?: boolean;
         devVerificationCode?: string;
         message?: string;
         error?: string;
@@ -219,6 +220,14 @@ export default function AccountPage() {
         setToken(data.sessionToken);
       }
       if (data.user) setUser(data.user);
+      if (data.verificationRequired === false) {
+        setAuthInfo(
+          isIt
+            ? 'Account creato! Ora riscatta la tua chiave KRVX-... ricevuta su Discord per sbloccare Krovex Desktop.'
+            : 'Account created! Redeem your KRVX-... key from Discord to unlock Krovex Desktop.'
+        );
+        return;
+      }
       if (data.devVerificationCode) setDevCodeHint(data.devVerificationCode);
       setAuthTab('verify');
       setAuthInfo(

@@ -388,17 +388,18 @@ export function registerAuthRoutes(
         return reply.code(409).send({ error: 'EMAIL_EXISTS', message: 'An account with this email already exists.' });
       }
 
+      const autoVerify = process.env['AUTO_VERIFY_EMAIL'] === 'true' || !process.env['RESEND_API_KEY'];
       const passwordHash = await hashPassword(parsed.data.password);
       const user = await repo.createUser({
         email,
         username: parsed.data.username.trim(),
         passwordHash,
         discordId: null,
-        emailVerifiedAt: null,
+        emailVerifiedAt: autoVerify ? new Date() : null,
         lastLoginAt: null,
       });
 
-      const verifyCode = await issueVerificationCode(user.id, 'EMAIL_VERIFY');
+      const verifyCode = autoVerify ? null : await issueVerificationCode(user.id, 'EMAIL_VERIFY');
       const sessionToken = await createSession(user.id, req);
       setSessionCookie(reply, sessionToken);
 
@@ -406,7 +407,7 @@ export function registerAuthRoutes(
         actor: email,
         action: 'auth.register',
         target: user.id,
-        metaJson: JSON.stringify({ username: user.username }),
+        metaJson: JSON.stringify({ username: user.username, autoVerified: autoVerify }),
         ipHash: options.hashIp(req),
       });
 
@@ -414,8 +415,8 @@ export function registerAuthRoutes(
         ok: true,
         sessionToken,
         user: serializeUser(user),
-        verificationRequired: true,
-        ...(isDev ? { devVerificationCode: verifyCode } : {}),
+        verificationRequired: !autoVerify,
+        ...(isDev && verifyCode ? { devVerificationCode: verifyCode } : {}),
       });
     }
   );
