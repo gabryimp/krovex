@@ -156,7 +156,7 @@ export class LicenseClient {
           appVersion: app.getVersion(),
           deviceLabel: hostname(),
         }),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(45000),
       });
 
       const body = (await res.json()) as {
@@ -216,7 +216,7 @@ export class LicenseClient {
           appVersion: app.getVersion(),
           deviceLabel: hostname(),
         }),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(45000),
       });
 
       const body = (await res.json()) as {
@@ -277,7 +277,7 @@ export class LicenseClient {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ refreshToken, hwid: hwid.hwid }),
-        signal: AbortSignal.timeout(7000),
+        signal: AbortSignal.timeout(30000),
       });
       const body = (await res.json()) as {
         ok?: boolean;
@@ -474,7 +474,7 @@ export class LicenseClient {
           appVersion: app.getVersion(),
           deviceLabel: hostname(),
         }),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(45000),
       });
 
       const body = (await res.json()) as {
@@ -586,7 +586,7 @@ export class LicenseClient {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ refreshToken, hwid: hwid.hwid }),
-        signal: AbortSignal.timeout(7000),
+        signal: AbortSignal.timeout(30000),
       });
 
       const body = (await res.json()) as {
