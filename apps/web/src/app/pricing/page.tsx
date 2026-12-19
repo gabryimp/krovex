@@ -106,7 +106,8 @@ const PLANS: Plan[] = [
   },
 ];
 
-const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:4000';
+const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'https://krovex-api.onrender.com';
+const DISCORD_INVITE_URL = process.env['NEXT_PUBLIC_DISCORD_INVITE_URL'] ?? '';
 
 export default function PricingPage() {
   const { copy, lang } = useWebLang();
@@ -283,25 +284,45 @@ export default function PricingPage() {
 
       {selectedPlan && (
         <div className="rounded-xl border border-kx-accent/45 bg-[#141720] p-5 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-bold text-white">
-                Checkout Paddle — {isIt ? selectedPlan.nameIt : selectedPlan.nameEn} (€
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-white">
+                {isIt ? 'Acquista su Discord — ' : 'Buy on Discord — '}
+                {isIt ? selectedPlan.nameIt : selectedPlan.nameEn} (€
                 {Number((selectedPlan.priceEur * (1 - discountPct / 100)).toFixed(2))})
               </p>
-              <p className="mt-1 text-kx-muted">
+              <p className="text-kx-muted">
                 {isIt
-                  ? 'Collega il tuo token Paddle in NEXT_PUBLIC_PADDLE_TOKEN per aprire il checkout live. Al pagamento il webhook invia subito la chiave monouso via email.'
-                  : 'Connect your Paddle Client Token in NEXT_PUBLIC_PADDLE_TOKEN to open live checkout. Upon payment, your single-use key is issued automatically.'}
+                  ? 'Le vendite avvengono direttamente sul nostro server Discord ufficiale. Apri un ticket nella sezione Acquisto e ricevi subito la tua chiave personale KRVX-... dallo staff!'
+                  : 'Sales are handled directly on our official Discord server. Open a ticket in the Purchase section and receive your personal KRVX-... key directly from our staff!'}
               </p>
+              {discountPct > 0 && coupon.trim() && (
+                <p className="font-mono text-[11px] text-kx-success">
+                  {isIt
+                    ? `Ricorda di citare il codice sconto ${coupon.trim().toUpperCase()} (-${discountPct}%) nel ticket.`
+                    : `Mention coupon code ${coupon.trim().toUpperCase()} (-${discountPct}%) in your ticket.`}
+                </p>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => setSelectedPlan(null)}
-              className="rounded-kx border border-kx-border px-3 py-1.5 text-kx-muted hover:text-white"
-            >
-              {isIt ? 'Chiudi' : 'Close'}
-            </button>
+            <div className="flex items-center gap-2">
+              {DISCORD_INVITE_URL && (
+                <a
+                  href={DISCORD_INVITE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="kx-btn-shimmer inline-flex items-center rounded-kx bg-[#5865F2] px-4 py-2 text-xs font-bold text-white hover:bg-[#4752C4]"
+                >
+                  {isIt ? 'Apri Discord & Compra' : 'Join Discord & Buy'}
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedPlan(null)}
+                className="rounded-kx border border-kx-border px-3 py-2 text-kx-muted hover:text-white"
+              >
+                {isIt ? 'Chiudi' : 'Close'}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -311,10 +332,10 @@ export default function PricingPage() {
         {[
           {
             icon: CreditCard,
-            title: isIt ? 'Pagamenti Sicuri & IVA EU' : 'Secure Checkout & EU VAT',
+            title: isIt ? 'Acquisto Rapido su Discord' : 'Fast Discord Checkout',
             desc: isIt
-              ? 'Gestito da Paddle (Carta, PayPal, Apple Pay) con ricevuta fiscale automatica e consegna chiave istantanea.'
-              : 'Handled by Paddle (Card, PayPal, Apple Pay) with automatic VAT invoice and instant key delivery.',
+              ? 'Apri un ticket sul server Discord ufficiale, scegli il piano e ricevi la tua chiave monouso KRVX-... direttamente dallo staff.'
+              : 'Open a ticket on our official Discord server, pick your plan, and receive your single-use KRVX-... key directly from staff.',
           },
           {
             icon: ShieldCheck,
