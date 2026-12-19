@@ -1,5 +1,5 @@
 const API_URL =
-  (import.meta.env?.['VITE_KROVEX_API_URL'] as string | undefined) ?? 'http://localhost:4000';
+  (import.meta.env?.['VITE_KROVEX_API_URL'] as string | undefined) ?? 'https://krovex-api.onrender.com';
 
 const DESKTOP_SID = `d_${Math.random().toString(36).slice(2, 12)}`;
 

@@ -281,7 +281,7 @@ function configureSecurityHeaders(): void {
 
   const apiOrigin = (() => {
     try {
-      return new URL(licenseClient?.getApiBaseUrl() ?? 'http://localhost:4000').origin;
+      return new URL(licenseClient?.getApiBaseUrl() ?? 'https://krovex-api.onrender.com').origin;
     } catch {
       return 'https://api.krovex.gg';
     }
@@ -444,7 +444,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('license:validate', () => licenseClient.validate());
   ipcMain.handle('license:deactivate', () => licenseClient.deactivate());
   ipcMain.handle('license:open-portal', async () => {
-    const portalUrl = process.env['KROVEX_PORTAL_URL'] ?? 'http://localhost:3000/account';
+    const portalUrl = process.env['KROVEX_PORTAL_URL'] ?? 'https://krovex-tau.vercel.app/account';
     await shell.openExternal(portalUrl);
   });
 
@@ -465,14 +465,14 @@ function registerIpcHandlers(): void {
   ipcMain.handle('auth:heartbeat', () => licenseClient.desktopHeartbeat());
   ipcMain.handle('auth:logout', () => licenseClient.logoutAccount());
   ipcMain.handle('auth:open-web-login', async () => {
-    const portalUrl = process.env['KROVEX_PORTAL_URL'] ?? 'http://localhost:3000/account';
+    const portalUrl = process.env['KROVEX_PORTAL_URL'] ?? 'https://krovex-tau.vercel.app/account';
     await shell.openExternal(portalUrl);
   });
 
   // Auto-Updater IPC
   ipcMain.handle('updater:check', () => cloudRemoteWorker.checkForUpdates());
   ipcMain.handle('updater:open-download', async () => {
-    const webUrl = (process.env['KROVEX_WEB_URL'] ?? 'http://localhost:3000').replace(/\/$/, '');
+    const webUrl = (process.env['KROVEX_WEB_URL'] ?? 'https://krovex-tau.vercel.app').replace(/\/$/, '');
     await shell.openExternal(`${webUrl}/download`);
   });
 

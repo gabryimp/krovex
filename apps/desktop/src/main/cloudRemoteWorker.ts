@@ -101,7 +101,7 @@ export class CloudRemoteWorker {
   async checkForUpdates(): Promise<UpdateCheckResult> {
     const currentVersion = app.getVersion();
     const apiBase = this.licenseClient.getApiBaseUrl();
-    const webUrl = (process.env['KROVEX_WEB_URL'] ?? 'http://localhost:3000').replace(/\/$/, '');
+    const webUrl = (process.env['KROVEX_WEB_URL'] ?? 'https://krovex-tau.vercel.app').replace(/\/$/, '');
     try {
       const res = await fetch(`${apiBase}/v1/public/banner`, {
         signal: AbortSignal.timeout(6000),

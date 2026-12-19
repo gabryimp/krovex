@@ -56,7 +56,7 @@ export class LicenseClient {
     private readonly store: LocalStore,
     private readonly helper: HelperClient
   ) {
-    this.apiBaseUrl = (process.env['KROVEX_API_URL'] ?? 'http://localhost:4000').replace(/\/$/, '');
+    this.apiBaseUrl = (process.env['KROVEX_API_URL'] ?? 'https://krovex-api.onrender.com').replace(/\/$/, '');
     this.vaultPath = join(app.getPath('userData'), 'license-vault.json');
     this.vault = this.loadVault();
     this.authState = this.createInitialAuthState();
