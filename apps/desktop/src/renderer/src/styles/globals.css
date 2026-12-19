@@ -1,0 +1,262 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --kx-accent-rgb: 255 75 43;
+    --kx-accent-hover-rgb: 255 97 69;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #08090c;
+    color: #eceef2;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+
+  * {
+    border-color: #1f232d;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #232836;
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #363d52;
+    background-clip: content-box;
+  }
+}
+
+.app-drag {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.tabular-nums-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Esports Dark Hardware dot-matrix grid */
+.kx-tech-grid {
+  background-image:
+    radial-gradient(rgba(236, 238, 242, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.015) 0%, transparent 180px);
+  background-size: 24px 24px, 100% 100%;
+}
+
+/* Hardware chassis panel surface with top specular bevel */
+.kx-hardware-card {
+  background: linear-gradient(180deg, rgba(22, 26, 35, 0.92) 0%, rgba(14, 16, 22, 0.96) 100%);
+  box-shadow:
+    0 12px 32px -12px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.055);
+}
+
+.kx-hardware-card:hover {
+  box-shadow:
+    0 16px 38px -12px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgb(var(--kx-accent-rgb) / 0.14),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Cursor-reactive spotlight overlay for cards (theme-aware) */
+.kx-spotlight {
+  position: relative;
+  overflow: hidden;
+}
+
+.kx-spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: radial-gradient(
+    360px circle at var(--kx-mx, 50%) var(--kx-my, 50%),
+    rgb(var(--kx-accent-rgb) / 0.11),
+    transparent 65%
+  );
+  z-index: 0;
+}
+
+.kx-spotlight:hover::before {
+  opacity: 1;
+}
+
+/* Diagonal sheen sweep for primary CTA buttons */
+.kx-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.kx-btn-sheen::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 75%;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.26) 50%,
+    transparent 100%
+  );
+  transition: left 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kx-btn-sheen:hover::after {
+  left: 140%;
+}
+
+/* Continuous subtle shimmer for hero CTAs */
+@keyframes kx-shimmer {
+  0% {
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+.kx-shimmer-loop {
+  position: relative;
+  overflow: hidden;
+}
+
+.kx-shimmer-loop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+  animation: kx-shimmer 3.4s infinite ease-in-out;
+  pointer-events: none;
+}
+
+/* Ambient float for hardware backdrop orbs */
+@keyframes kx-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.kx-float-slow {
+  animation: kx-float 7s ease-in-out infinite;
+}
+
+/* Telemetry scanline sweep */
+@keyframes kx-scan {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.65;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateY(550%);
+    opacity: 0;
+  }
+}
+
+.kx-scanline {
+  animation: kx-scan 3.2s linear infinite;
+}
+
+/* Boot progress bar sweep */
+@keyframes kx-boot-bar {
+  0% {
+    transform: scaleX(0.08);
+  }
+  55% {
+    transform: scaleX(0.76);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.kx-boot-bar {
+  animation: kx-boot-bar 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Radar ping for live status indicators */
+@keyframes kx-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  75%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.kx-live-ping {
+  animation: kx-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Slow breathing rings for Boost core */
+@keyframes kx-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.22;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.52;
+  }
+}
+
+.kx-breathe-slow {
+  animation: kx-breathe 3.2s ease-in-out infinite;
+}
+
+.kx-breathe-slower {
+  animation: kx-breathe 4.4s ease-in-out infinite 0.7s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

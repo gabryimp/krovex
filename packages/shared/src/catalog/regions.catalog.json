@@ -1,0 +1,8 @@
+[
+  { "id": "eu-south", "name": "EU South", "location": "Milan", "host": "1.1.1.1" },
+  { "id": "eu-central", "name": "EU Central", "location": "Frankfurt", "host": "8.8.8.8" },
+  { "id": "eu-west", "name": "EU West", "location": "London", "host": "9.9.9.9" },
+  { "id": "eu-north", "name": "EU North", "location": "Amsterdam / North", "host": "1.0.0.1" },
+  { "id": "na-east", "name": "NA East", "location": "Virginia", "host": "208.67.222.222" },
+  { "id": "na-west", "name": "NA West", "location": "California", "host": "4.2.2.1" }
+]

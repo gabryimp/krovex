@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-installer/
+out/
+build/
+.next/
+bin/
+obj/
+*.log
+.env
+.env.local
+.DS_Store
+Thumbs.db
+coverage/
+*.tsbuildinfo

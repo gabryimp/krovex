@@ -1,0 +1,2377 @@
+[
+  {
+    "id": "perf.power_plan_high",
+    "category": "performance",
+    "title": "High / Ultimate Performance Power Plan",
+    "description": "Switches the active Windows power scheme to High Performance (or Ultimate Performance if present) to minimize CPU clock ramp latency.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "On laptops running on battery, switch back to Balanced when not gaming.",
+    "steps": [
+      {
+        "type": "powercfg",
+        "action": "set_high_performance"
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_power_throttling",
+    "category": "performance",
+    "title": "Disable Windows Power Throttling",
+    "description": "Prevents Windows from aggressively downclocking background and foreground threads on modern Intel/AMD CPUs.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": true,
+    "minWindowsBuild": 16299,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+        "name": "PowerThrottlingOff",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.core_parking_off",
+    "category": "performance",
+    "title": "Disable CPU Core Parking (AC)",
+    "description": "Sets processor minimum parked cores to 100% on AC power so cores stay ready for sudden frame spikes.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Slightly increases idle power draw on desktop PCs.",
+    "steps": [
+      {
+        "type": "powercfg",
+        "action": "disable_core_parking"
+      }
+    ]
+  },
+  {
+    "id": "perf.game_mode_on",
+    "category": "performance",
+    "title": "Enable Windows Game Mode",
+    "description": "Enables native Windows Game Mode to suppress Windows Update restarts and background notifications while playing.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 15063,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\GameBar",
+        "name": "AutoGameModeEnabled",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.hw_gpu_scheduling",
+    "category": "performance",
+    "title": "Hardware-Accelerated GPU Scheduling (HAGS)",
+    "description": "Allows the GPU to manage its own VRAM scheduling directly, reducing CPU overhead on supported WDDM 2.7+ drivers.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 19041,
+    "notes": "Requires Windows 10 2004+ and a WDDM 2.7+ GPU driver. Test in your main games as results vary.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+        "name": "HwSchMode",
+        "valueType": "DWORD",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_game_dvr",
+    "category": "performance",
+    "title": "Disable Xbox Game Bar & Game DVR Capture",
+    "description": "Disables background screen recording and Game DVR capture hooks that can add frame-time jitter.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "System\\GameConfigStore",
+        "name": "GameDVR_Enabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+        "name": "AllowGameDVR",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_fso_global",
+    "category": "performance",
+    "title": "Disable Fullscreen Optimizations (Global)",
+    "description": "Forces legacy exclusive fullscreen behavior globally where supported by the game engine.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 16299,
+    "notes": "Some DX12 games perform better with Windows 11 Flip Model enabled; revert if Alt-Tab becomes slow.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "System\\GameConfigStore",
+        "name": "GameDVR_FSEBehaviorMode",
+        "valueType": "DWORD",
+        "value": 2
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "System\\GameConfigStore",
+        "name": "GameDVR_HonorUserFSEBehaviorMode",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.reduce_visual_effects",
+    "category": "performance",
+    "title": "Optimize Visual Effects for Performance",
+    "description": "Sets Windows Explorer visual effects preset to Best Performance, reducing DWM animation overhead.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\VisualEffects",
+        "name": "VisualFXSetting",
+        "valueType": "DWORD",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "id": "perf.startup_delay_zero",
+    "category": "performance",
+    "title": "Remove Windows Startup App Launch Delay",
+    "description": "Sets Explorer StartupDelayInMSec to 0 so desktop apps launch immediately after sign-in without stopping any Windows service.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+        "name": "StartupDelayInMSec",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_mouse_accel",
+    "category": "performance",
+    "title": "Disable Mouse Acceleration",
+    "description": "Turns off Windows Enhance Pointer Precision for linear 1:1 raw cursor movement.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Mouse",
+        "name": "MouseSpeed",
+        "valueType": "STRING",
+        "value": "0"
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Mouse",
+        "name": "MouseThreshold1",
+        "valueType": "STRING",
+        "value": "0"
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Mouse",
+        "name": "MouseThreshold2",
+        "valueType": "STRING",
+        "value": "0"
+      }
+    ]
+  },
+  {
+    "id": "perf.input_queue_size",
+    "category": "performance",
+    "title": "Tune Keyboard & Mouse Data Queue Size",
+    "description": "Sets kbdclass and mouclass buffer sizes to 50 (documented Windows driver value) for high-polling-rate peripherals.",
+    "risk": "advanced",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Values below 30 can drop inputs on 4K/8K Hz mice. 50 is a safe, documented setting.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\kbdclass\\Parameters",
+        "name": "KeyboardDataQueueSize",
+        "valueType": "DWORD",
+        "value": 50
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters",
+        "name": "MouseDataQueueSize",
+        "valueType": "DWORD",
+        "value": 50
+      }
+    ]
+  },
+  {
+    "id": "perf.mmcss_gaming",
+    "category": "performance",
+    "title": "MMCSS & Foreground Game Scheduler Priority",
+    "description": "Removes multimedia network throttling, prioritizes foreground games (Win32PrioritySeparation=38), and sets MMCSS Games task to High priority.",
+    "risk": "moderate",
+    "recommended": true,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "FiveM-safe: registry scheduler settings only, zero process/memory injection.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "name": "NetworkThrottlingIndex",
+        "valueType": "DWORD",
+        "value": -1
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "name": "SystemResponsiveness",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+        "name": "GPU Priority",
+        "valueType": "DWORD",
+        "value": 8
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+        "name": "Priority",
+        "valueType": "DWORD",
+        "value": 6
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+        "name": "Scheduling Category",
+        "valueType": "STRING",
+        "value": "High"
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games",
+        "name": "SFIO Priority",
+        "valueType": "STRING",
+        "value": "High"
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+        "name": "Win32PrioritySeparation",
+        "valueType": "DWORD",
+        "value": 38
+      }
+    ]
+  },
+  {
+    "id": "perf.global_timer_resolution",
+    "category": "performance",
+    "title": "Windows 11 Global Timer Resolution Requests",
+    "description": "Enables GlobalTimerResolutionRequests so Windows 11 honors high-precision game/Boost timer resolution requests globally.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 22000,
+    "notes": "Windows 11 only (Build 22000+). On laptops running on battery, may slightly reduce battery life.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Session Manager\\kernel",
+        "name": "GlobalTimerResolutionRequests",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.memory_kernel_ram",
+    "category": "performance",
+    "title": "Keep Kernel in RAM & LargeSystemCache Off (16 GB+ RAM)",
+    "description": "Prevents Windows from paging kernel drivers to disk (DisablePagingExecutive=1) and optimizes system cache for gaming.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Only recommended on systems with 16 GB RAM or more.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        "name": "LargeSystemCache",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management",
+        "name": "DisablePagingExecutive",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_accessibility_popups",
+    "category": "performance",
+    "title": "Disable StickyKeys, ToggleKeys & FilterKeys Popups",
+    "description": "Prevents Windows accessibility shortcut popups from minimizing games when pressing Shift/Ctrl repeatedly.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Accessibility\\StickyKeys",
+        "name": "Flags",
+        "valueType": "STRING",
+        "value": "506"
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Accessibility\\ToggleKeys",
+        "name": "Flags",
+        "valueType": "STRING",
+        "value": "58"
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Accessibility\\Keyboard Response",
+        "name": "Flags",
+        "valueType": "STRING",
+        "value": "122"
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_transparency_delays",
+    "category": "performance",
+    "title": "Disable Transparency, Menu Delay & Window Animations",
+    "description": "Turns off desktop transparency, sets MenuShowDelay to 0ms, and disables window minimize/maximize animations.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+        "name": "EnableTransparency",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop",
+        "name": "MenuShowDelay",
+        "valueType": "STRING",
+        "value": "0"
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop\\WindowMetrics",
+        "name": "MinAnimate",
+        "valueType": "STRING",
+        "value": "0"
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_background_uwp_apps",
+    "category": "performance",
+    "title": "Disable Background UWP / Store Apps",
+    "description": "Stops idle Microsoft Store apps from running in the background while gaming.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications",
+        "name": "GlobalUserDisabled",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "net.disable_nagle",
+    "category": "network",
+    "title": "Disable Nagle Algorithm (TCPNoDelay)",
+    "description": "Sets TcpAckFrequency=1, TCPNoDelay=1, and TcpDelAckTicks=0 on active TCP/IP interfaces to send small packets immediately.",
+    "risk": "moderate",
+    "recommended": true,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "nic_registry",
+        "name": "TcpAckFrequency",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "nic_registry",
+        "name": "TCPNoDelay",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "nic_registry",
+        "name": "TcpDelAckTicks",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "net.tcp_low_latency_extra",
+    "category": "network",
+    "title": "Disable TCP Timestamps & Window Scaling Heuristics",
+    "description": "Reduces TCP header overhead and disables Windows automatic window-scaling heuristics via netsh.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "netsh",
+        "command": "int tcp set global timestamps=disabled",
+        "revertCommand": "int tcp set global timestamps=enabled"
+      },
+      {
+        "type": "netsh",
+        "command": "int tcp set heuristics disabled",
+        "revertCommand": "int tcp set heuristics enabled"
+      }
+    ]
+  },
+  {
+    "id": "net.tcp_safe_defaults",
+    "category": "network",
+    "title": "TCP Autotuning, ECN & RSS Safe Defaults",
+    "description": "Ensures Windows TCP receive window autotuning is set to normal, RSS is enabled, and ECN is disabled for consistent gaming routing.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "netsh",
+        "command": "int tcp set global autotuninglevel=normal",
+        "revertCommand": "int tcp set global autotuninglevel=normal"
+      },
+      {
+        "type": "netsh",
+        "command": "int tcp set global ecncapability=disabled",
+        "revertCommand": "int tcp set global ecncapability=default"
+      },
+      {
+        "type": "netsh",
+        "command": "int tcp set global rss=enabled",
+        "revertCommand": "int tcp set global rss=default"
+      }
+    ]
+  },
+  {
+    "id": "net.dns_cloudflare",
+    "category": "network",
+    "title": "Use Cloudflare Low-Latency DNS (1.1.1.1)",
+    "description": "Sets primary DNS to 1.1.1.1 and secondary to 1.0.0.1 on the active network adapter and flushes the DNS resolver cache.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "dns",
+        "primary": "1.1.1.1",
+        "secondary": "1.0.0.1"
+      }
+    ]
+  },
+  {
+    "id": "net.qos_zero_reserved",
+    "category": "network",
+    "title": "Remove QoS Reserved Bandwidth Limit",
+    "description": "Sets Windows Packet Scheduler NonBestEffortLimit policy to 0%.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Psched",
+        "name": "NonBestEffortLimit",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_windows_tips",
+    "category": "privacy",
+    "title": "Disable Windows Tips & Consumer Suggestions",
+    "description": "Turns off Windows lock-screen/start-menu tips and background suggested app downloads.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SoftLandingEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "SubscribedContent-338389Enabled",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.usb_pcie_power_off",
+    "category": "performance",
+    "title": "Disable USB Selective Suspend, PCIe ASPM & Wi-Fi Power Saving",
+    "description": "Prevents Windows from putting USB mouse/keyboard ports, the GPU PCIe link, and Wi-Fi adapter into low-power sleep states while plugged in.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Reduces peripheral wake-up input lag and Wi-Fi latency spikes. 100% FiveM-safe.",
+    "steps": [
+      {
+        "type": "powercfg",
+        "action": "disable_usb_pcie_powersave"
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_mpo",
+    "category": "performance",
+    "title": "Disable Multi-Plane Overlay (MPO)",
+    "description": "Sets Dwm OverlayTestMode=5 to eliminate window/borderless frame-pacing stutter and input lag spikes on NVIDIA and AMD GPUs.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 19041,
+    "notes": "Recommended if you experience micro-stutter or black flashes in borderless windowed games.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows\\Dwm",
+        "name": "OverlayTestMode",
+        "valueType": "DWORD",
+        "value": 5
+      }
+    ]
+  },
+  {
+    "id": "perf.amd_ulps_off",
+    "category": "performance",
+    "title": "Disable AMD Radeon Ultra Low Power State (ULPS)",
+    "description": "Prevents AMD Radeon GPUs from entering deep sleep clock states that can cause micro-stutter and input lag spikes.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Only effective on AMD Radeon GPUs; harmless on NVIDIA/Intel.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0000",
+        "name": "EnableUlps",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "net.afd_fast_send",
+    "category": "network",
+    "title": "Optimize AFD FastSend & FastCopy Datagram Thresholds",
+    "description": "Raises Windows AFD FastSendDatagramThreshold and FastCopyReceiveThreshold to 16384 bytes for lower-overhead small game packets.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Applies only the two safe AFD buffer thresholds (never lowers raw socket security).",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\AFD\\Parameters",
+        "name": "FastSendDatagramThreshold",
+        "valueType": "DWORD",
+        "value": 16384
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\AFD\\Parameters",
+        "name": "FastCopyReceiveThreshold",
+        "valueType": "DWORD",
+        "value": 16384
+      }
+    ]
+  },
+  {
+    "id": "priv.chrome_search_bg_off",
+    "category": "privacy",
+    "title": "Stop Chrome Background Mode, Web Search & AppCapture",
+    "description": "Stops Chrome from keeping background processes running after close, disables Start menu Bing web search processes, and disables GameDVR AppCapture.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 19041,
+    "notes": "Fewer background processes without touching any Windows service or antivirus.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Google\\Chrome",
+        "name": "BackgroundModeEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "DisableSearchBoxSuggestions",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+        "name": "AppCaptureEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.debloat_policies",
+    "category": "privacy",
+    "title": "Debloat Policies (Copilot, OneDrive, Edge BG, Widgets)",
+    "description": "Disables Copilot, OneDrive autostart sync, Edge Startup Boost/Background Mode, Widgets, and automatic consumer app installs via clean Windows policies — no services or apps force-killed.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": true,
+    "minWindowsBuild": 19041,
+    "notes": "100% reversible registry policies. Leaves Microsoft Store, Xbox Game Bar, Edge browser, and Windows Defender untouched.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+        "name": "TurnOffWindowsCopilot",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+        "name": "TurnOffWindowsCopilot",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowCopilotButton",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\OneDrive",
+        "name": "DisableFileSyncNGSC",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "StartupBoostEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "BackgroundModeEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Dsh",
+        "name": "AllowNewsAndInterests",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarDa",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarMn",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableWindowsConsumerFeatures",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.ntfs_disable_last_access",
+    "category": "performance",
+    "title": "Disable NTFS Last Access Timestamp Updates",
+    "description": "Stops Windows from writing a Last Access timestamp on every file read, reducing SSD/NVMe disk I/O overhead.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "100% FiveM AC safe and documented Windows filesystem optimization (equivalent to fsutil behavior set disablelastaccess 1).",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "name": "NtfsDisableLastAccessUpdate",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.ntfs_disable_8dot3",
+    "category": "performance",
+    "title": "Disable NTFS Legacy 8.3 Short Filenames",
+    "description": "Stops NTFS from generating legacy MS-DOS 8.3 aliases on file creation, speeding up asset-heavy games like FiveM and Minecraft.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "name": "NtfsDisable8dot3NameCreation",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_fast_startup",
+    "category": "performance",
+    "title": "Disable Windows Fast Startup (Clean Kernel Boot)",
+    "description": "Disables Hiberboot so every shutdown/boot initializes a fresh kernel and clean GPU/network drivers without stale DPC buildup.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+        "name": "HiberbootEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.windowed_flip_model",
+    "category": "performance",
+    "title": "Enable Optimizations for Windowed Games (Flip Model)",
+    "description": "Enables Windows 11 SwapEffectUpgradeEnable so DX10/DX11 borderless windowed games use low-latency flip presentation.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 22000,
+    "notes": "Windows 11 only (Build 22000+). Reduces borderless windowed input lag significantly.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\DirectX\\UserGpuPreferences",
+        "name": "DirectXUserGlobalSettings",
+        "valueType": "STRING",
+        "value": "SwapEffectUpgradeEnable=1;"
+      }
+    ]
+  },
+  {
+    "id": "perf.faster_app_shutdown",
+    "category": "performance",
+    "title": "Faster App Response & Shutdown Timeouts",
+    "description": "Reduces HungAppTimeout, WaitToKillAppTimeout, and LowLevelHooksTimeout for snappier desktop responsiveness.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop",
+        "name": "AutoEndTasks",
+        "valueType": "STRING",
+        "value": "1"
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop",
+        "name": "HungAppTimeout",
+        "valueType": "STRING",
+        "value": "1000"
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop",
+        "name": "WaitToKillAppTimeout",
+        "valueType": "STRING",
+        "value": "2000"
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop",
+        "name": "LowLevelHooksTimeout",
+        "valueType": "STRING",
+        "value": "1000"
+      }
+    ]
+  },
+  {
+    "id": "perf.mouse_hover_instant",
+    "category": "performance",
+    "title": "Instant Mouse Hover Response (10 ms)",
+    "description": "Reduces Windows shell MouseHoverTime from 400 ms to 10 ms for faster UI feedback.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Mouse",
+        "name": "MouseHoverTime",
+        "valueType": "STRING",
+        "value": "10"
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_aero_shake",
+    "category": "performance",
+    "title": "Disable Aero Shake Window Minimize",
+    "description": "Prevents accidentally minimizing all background windows when dragging a window quickly across monitors.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "DisallowShaking",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "net.disable_delivery_opt_p2p",
+    "category": "network",
+    "title": "Disable Windows Update P2P Bandwidth Sharing",
+    "description": "Sets Delivery Optimization policy to HTTP-only (DODownloadMode=0) so Windows never uploads updates P2P during matches.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Prevents sudden upload-induced ping spikes. 100% FiveM PC-Check safe.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+        "name": "DODownloadMode",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "net.disable_rsc",
+    "category": "network",
+    "title": "Disable Receive Segment Coalescing (RSC)",
+    "description": "Disables TCP packet batching via netsh (rsc=disabled) to reduce micro-latency spikes in competitive shooters and FiveM.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "netsh",
+        "command": "int tcp set global rsc=disabled",
+        "revertCommand": "int tcp set global rsc=enabled"
+      }
+    ]
+  },
+  {
+    "id": "net.tcp_ctcp",
+    "category": "network",
+    "title": "Switch TCP Congestion Control to CTCP",
+    "description": "Sets the Internet TCP template congestion provider to Compound TCP (CTCP) for lower latency under load on some ISPs.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Test your ping/jitter in Network page; revert to CUBIC if throughput drops.",
+    "steps": [
+      {
+        "type": "netsh",
+        "command": "int tcp set supplemental template=internet congestionprovider=ctcp",
+        "revertCommand": "int tcp set supplemental template=internet congestionprovider=cubic"
+      }
+    ]
+  },
+  {
+    "id": "net.dns_google",
+    "category": "network",
+    "title": "Use Google Public DNS (8.8.8.8)",
+    "description": "Sets primary DNS to 8.8.8.8 and secondary to 8.8.4.4 on the active network adapter and flushes the DNS cache.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "dns",
+        "primary": "8.8.8.8",
+        "secondary": "8.8.4.4"
+      }
+    ]
+  },
+  {
+    "id": "net.dns_quad9",
+    "category": "network",
+    "title": "Use Quad9 Low-Latency DNS (9.9.9.9)",
+    "description": "Sets primary DNS to 9.9.9.9 and secondary to 149.112.112.112 on the active network adapter and flushes the DNS cache.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "dns",
+        "primary": "9.9.9.9",
+        "secondary": "149.112.112.112"
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_advertising_id",
+    "category": "privacy",
+    "title": "Disable Advertising ID & Tailored Profiling",
+    "description": "Turns off Windows Advertising ID, tailored diagnostic experiences, and implicit ink/text personalization without touching DiagTrack service.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "100% FiveM PC-Check safe: user privacy registry flags only, zero services stopped.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+        "name": "Enabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Privacy",
+        "name": "TailoredExperiencesWithDiagnosticDataEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\InputPersonalization",
+        "name": "RestrictImplicitInkCollection",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\InputPersonalization",
+        "name": "RestrictImplicitTextCollection",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_bing_feeds",
+    "category": "privacy",
+    "title": "Disable Start Bing Web Search & News Feeds",
+    "description": "Disables Start Menu Bing web queries and News & Interests taskbar feed processes without touching any Windows service.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 19041,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+        "name": "BingSearchEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Feeds",
+        "name": "ShellFeedsTaskbarViewMode",
+        "valueType": "DWORD",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "id": "perf.block_wu_drivers",
+    "category": "performance",
+    "title": "Keep Windows Update From Replacing Drivers",
+    "description": "Prevents Windows Update from silently overwriting your NVIDIA, AMD, Intel or audio drivers with older versions.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+        "name": "ExcludeWUDriversInQualityUpdate",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.classic_context_menu",
+    "category": "performance",
+    "title": "Classic Right-Click Context Menu (Windows 11)",
+    "description": "Restores the full, faster Windows 10 right-click menu on Windows 11 without extra clicks.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 22000,
+    "notes": "Sign out or restart File Explorer to apply immediately.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32",
+        "name": "",
+        "valueType": "STRING",
+        "value": ""
+      }
+    ]
+  },
+  {
+    "id": "perf.taskbar_end_task",
+    "category": "performance",
+    "title": "Add End Task to Taskbar Right-Click (Windows 11)",
+    "description": "Adds a direct End Task option to the taskbar right-click menu so you can close a frozen game without opening Task Manager.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 22621,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings",
+        "name": "TaskbarEndTask",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_xbox_controller_bar",
+    "category": "performance",
+    "title": "Disable Game Bar Controller Button",
+    "description": "Stops the Xbox/Home button on controllers from opening Game Bar overlays mid-game.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\GameBar",
+        "name": "UseNexusForGameBarEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.enable_long_paths",
+    "category": "performance",
+    "title": "Enable NTFS Long File Paths (>260 chars)",
+    "description": "Allows games, modpacks (FiveM, Minecraft) and tools to read paths longer than the legacy 260-character Windows limit.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": true,
+    "minWindowsBuild": 14393,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "name": "LongPathsEnabled",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_startup_sound",
+    "category": "performance",
+    "title": "Disable Windows Startup Sound",
+    "description": "Turns off the Windows boot chime for a quieter, slightly faster logon.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Authentication\\LogonUI\\BootAnimation",
+        "name": "DisableStartupSound",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_folder_discovery",
+    "category": "performance",
+    "title": "Disable File Explorer Folder Type Discovery",
+    "description": "Stops File Explorer from scanning every file inside large folders to guess a template view, making folders open instantly.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\Bags\\AllFolders\\Shell",
+        "name": "FolderType",
+        "valueType": "STRING",
+        "value": "NotSpecified"
+      }
+    ]
+  },
+  {
+    "id": "perf.fastest_keyboard_repeat",
+    "category": "performance",
+    "title": "Fastest Keyboard Repeat Rate & Shortest Delay",
+    "description": "Sets keyboard repeat delay to 0 and repeat speed to 31 for snappier held-key response.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Sign out and back in for full effect.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Keyboard",
+        "name": "KeyboardDelay",
+        "valueType": "STRING",
+        "value": "0"
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Keyboard",
+        "name": "KeyboardSpeed",
+        "valueType": "STRING",
+        "value": "31"
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_notifications",
+    "category": "performance",
+    "title": "Disable Toast Notifications (Quiet OS)",
+    "description": "Turns off Windows toast notification popups so background UI wakeups never interrupt gameplay.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
+        "name": "ToastEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_explorer_thumbnails",
+    "category": "performance",
+    "title": "Disable Explorer Image & Video Thumbnails",
+    "description": "Prevents background thumbnail extraction spikes when browsing folders containing clips or screenshots.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "IconsOnly",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.show_file_extensions",
+    "category": "performance",
+    "title": "Show File Extensions in File Explorer",
+    "description": "Always displays file extensions (.exe, .bat, .cfg) in File Explorer for clarity and security.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "HideFileExt",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.separate_folder_process",
+    "category": "performance",
+    "title": "Run Folder Windows in Separate Process",
+    "description": "Isolates File Explorer folder windows so a frozen folder cannot crash the Windows taskbar.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "SeparateProcess",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.gpu_tdr_relax",
+    "category": "performance",
+    "title": "GPU TDR Relax (TdrDelay = 10s)",
+    "description": "Increases the Windows GPU driver recovery timeout from 2s to 10s to prevent false driver resets during heavy shader compilation or overclocking.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+        "name": "TdrDelay",
+        "valueType": "DWORD",
+        "value": 10
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_hibernation",
+    "category": "performance",
+    "title": "Disable Windows Hibernation (Free SSD Space)",
+    "description": "Turns off Windows Hibernation to stop hibernation writes and reclaim several gigabytes on your system SSD.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Recommended on desktop PCs; keep enabled on laptops if you rely on Hibernate.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Power",
+        "name": "HibernateEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_connected_standby_net",
+    "category": "performance",
+    "title": "Disable Connected Standby Background Network",
+    "description": "Prevents Windows from waking the network stack for background sync during Modern Standby.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+        "name": "ACSettingIndex",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+        "name": "DCSettingIndex",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.block_wpbt_injection",
+    "category": "performance",
+    "title": "Block Motherboard Firmware Software Injection (WPBT)",
+    "description": "Prevents motherboard BIOS/UEFI firmware from silently injecting vendor bloatware into Windows at boot via WPBT.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager",
+        "name": "DisableWpbtExecution",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.wu_notify_only",
+    "category": "performance",
+    "title": "Windows Update: Notify Before Download & Restart",
+    "description": "Configures Windows Update policy to notify instead of forcing surprise downloads or reboots during gaming sessions.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+        "name": "NoAutoRebootWithLoggedOnUsers",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+        "name": "AUOptions",
+        "valueType": "DWORD",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "id": "net.prefer_ipv4",
+    "category": "network",
+    "title": "Prefer IPv4 Over IPv6",
+    "description": "Prioritizes IPv4 routing over IPv6 to eliminate odd dual-stack route hops and latency spikes while keeping IPv6 functional.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\Tcpip6\\Parameters",
+        "name": "DisabledComponents",
+        "valueType": "DWORD",
+        "value": 32
+      }
+    ]
+  },
+  {
+    "id": "net.disable_llmnr",
+    "category": "network",
+    "title": "Disable LLMNR Multicast Name Resolution",
+    "description": "Turns off legacy Link-Local Multicast Name Resolution broadcasts to cut LAN chatter and harden local networking.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient",
+        "name": "EnableMulticast",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "net.disable_teredo_tunnels",
+    "category": "network",
+    "title": "Disable IPv6 Transition Tunnels (Teredo / ISATAP / 6to4)",
+    "description": "Disables legacy IPv6 transition tunneling protocols that can create unnecessary background routing noise.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Keep off if you rely on Xbox Live Teredo party chat.",
+    "steps": [
+      {
+        "type": "netsh",
+        "command": "interface teredo set state disabled",
+        "revertCommand": "interface teredo set state default"
+      },
+      {
+        "type": "netsh",
+        "command": "interface isatap set state disabled",
+        "revertCommand": "interface isatap set state default"
+      },
+      {
+        "type": "netsh",
+        "command": "interface 6to4 set state disabled",
+        "revertCommand": "interface 6to4 set state default"
+      }
+    ]
+  },
+  {
+    "id": "net.disable_netbios",
+    "category": "network",
+    "title": "Disable Legacy NetBIOS Over TCP/IP",
+    "description": "Disables legacy NetBIOS broadcast chatter across network adapters to reduce local LAN noise.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\NetBT\\Parameters",
+        "name": "NodeType",
+        "valueType": "DWORD",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_cortana",
+    "category": "privacy",
+    "title": "Disable Cortana Background Hooks",
+    "description": "Disables Cortana via Windows policy to save background CPU and memory without removing system files.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+        "name": "AllowCortana",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_windows_recall",
+    "category": "privacy",
+    "title": "Disable Windows Recall Screen Snapshots",
+    "description": "Blocks Windows Recall from capturing continuous background snapshots of your screen on Windows 11 Copilot+ PCs.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 22000,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "name": "DisableAIDataAnalysis",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+        "name": "DisableAIDataAnalysis",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_online_speech",
+    "category": "privacy",
+    "title": "Disable Online Speech Recognition",
+    "description": "Stops Windows from sending voice recognition data to Microsoft cloud speech servers.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy",
+        "name": "HasAccepted",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_app_launch_tracking",
+    "category": "privacy",
+    "title": "Disable Start Menu App Launch Tracking",
+    "description": "Stops Windows from recording which applications you launch to populate Start Menu suggestions.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "Start_TrackProgs",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_autoplay",
+    "category": "privacy",
+    "title": "Disable AutoPlay for Removable Drives",
+    "description": "Prevents USB drives and media from launching background handlers automatically when plugged in.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\AutoplayHandlers",
+        "name": "DisableAutoplay",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_cloud_search",
+    "category": "privacy",
+    "title": "Disable Cloud Search & Search History",
+    "description": "Keeps Windows Search strictly local without querying your Microsoft account or saving search history.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 19041,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings",
+        "name": "IsMSACloudSearchEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings",
+        "name": "IsAADCloudSearchEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings",
+        "name": "IsDeviceSearchHistoryEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_recent_quick_access",
+    "category": "privacy",
+    "title": "Disable Recent Files & Frequent Folders in Quick Access",
+    "description": "Stops File Explorer from tracking and listing recently opened files and frequent folders.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "name": "ShowRecent",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "name": "ShowFrequent",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_find_my_device",
+    "category": "privacy",
+    "title": "Disable Find My Device Location Reporting",
+    "description": "Stops Windows from periodically uploading this PC's location to your Microsoft account.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\FindMyDevice",
+        "name": "AllowFindMyDevice",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.block_app_diagnostics",
+    "category": "privacy",
+    "title": "Block Store Apps From Reading App Diagnostics",
+    "description": "Prevents UWP / Microsoft Store apps from inspecting diagnostic information about other running processes.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 16299,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\appDiagnostics",
+        "name": "Value",
+        "valueType": "STRING",
+        "value": "Deny"
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_feedback_prompts",
+    "category": "privacy",
+    "title": "Disable Windows Feedback Prompts",
+    "description": "Stops Windows from interrupting you with feedback and rating dialogs.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Siuf\\Rules",
+        "name": "NumberOfSIUFInPeriod",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_search_highlights",
+    "category": "privacy",
+    "title": "Disable Taskbar Search Highlights",
+    "description": "Removes daily web illustrations and trending news content from the Windows search box.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 19041,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings",
+        "name": "IsDynamicSearchBoxEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_start_recommendations",
+    "category": "privacy",
+    "title": "Disable Start Menu Recommendations & Explorer Ads",
+    "description": "Hides promotional tips, suggested shortcuts in Windows 11 Start, and sync provider banners inside File Explorer.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 19041,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "Start_IrisRecommendations",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowSyncProviderNotifications",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_windows_spotlight",
+    "category": "privacy",
+    "title": "Disable Windows Spotlight & Setup Reminders",
+    "description": "Stops Spotlight lockscreen downloads and 'Finish setting up your device' account prompts.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableWindowsSpotlightFeatures",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement",
+        "name": "ScoobeSystemSettingEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_activity_history",
+    "category": "privacy",
+    "title": "Disable Activity History & Cloud Clipboard Sync",
+    "description": "Stops Windows Timeline activity logging and cloud clipboard syncing to reduce background I/O.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 17134,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "EnableActivityFeed",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "PublishUserActivities",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Clipboard",
+        "name": "EnableClipboardHistory",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_suggested_actions",
+    "category": "privacy",
+    "title": "Disable Windows 11 Suggested Actions & Ink Workspace",
+    "description": "Turns off the popup Windows 11 displays when copying dates/numbers and disables the unused Ink Workspace.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 22000,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\SmartActionPlatform\\SmartClipboard",
+        "name": "Disabled",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\WindowsInkWorkspace",
+        "name": "AllowWindowsInkWorkspace",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.trim_edge_telemetry",
+    "category": "privacy",
+    "title": "Disable Edge Telemetry, Sidebar & Shopping Extras",
+    "description": "Applies official Microsoft Edge policies to disable diagnostic uploads, sidebar, shopping assistant and Rewards prompts.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "DiagnosticData",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "HubsSidebarEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "EdgeShoppingAssistantEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Edge",
+        "name": "ShowMicrosoftRewards",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.disable_browser_office_telemetry",
+    "category": "privacy",
+    "title": "Disable Chrome, Firefox & Office Telemetry Policies",
+    "description": "Applies official browser and Microsoft Office policies to stop background crash/usage telemetry reporting.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Google\\Chrome",
+        "name": "MetricsReportingEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Mozilla\\Firefox",
+        "name": "DisableTelemetry",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Policies\\Microsoft\\Office\\16.0\\Common\\ClientTelemetry",
+        "name": "DisableTelemetry",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.scheduler_quantum_0x24",
+    "category": "performance",
+    "title": "CPU Scheduler Quantum: 0x24 (Short Variable 1:1)",
+    "description": "Sets Win32PrioritySeparation to 0x24 (36) for short, balanced CPU time slices with even 1% lows across games.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Choose only one Win32PrioritySeparation preset (0x24, 0x26, or 0x28).",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+        "name": "Win32PrioritySeparation",
+        "valueType": "DWORD",
+        "value": 36
+      }
+    ]
+  },
+  {
+    "id": "perf.scheduler_quantum_0x26",
+    "category": "performance",
+    "title": "CPU Scheduler Quantum: 0x26 (Short Variable 3:1 Boost)",
+    "description": "Sets Win32PrioritySeparation to 0x26 (38) for short time slices with 3:1 foreground game window priority boost.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Classic competitive foreground boost. Choose only one Win32PrioritySeparation preset.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+        "name": "Win32PrioritySeparation",
+        "valueType": "DWORD",
+        "value": 38
+      }
+    ]
+  },
+  {
+    "id": "perf.scheduler_quantum_0x28",
+    "category": "performance",
+    "title": "CPU Scheduler Quantum: 0x28 (Short Fixed Consistency)",
+    "description": "Sets Win32PrioritySeparation to 0x28 (40) for fixed short slices that eliminate mid-match quantum shifts.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Great for steady frametimes. Choose only one Win32PrioritySeparation preset.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
+        "name": "Win32PrioritySeparation",
+        "valueType": "DWORD",
+        "value": 40
+      }
+    ]
+  },
+  {
+    "id": "perf.svchost_split_16gb",
+    "category": "performance",
+    "title": "Reduce svchost.exe Processes (16 GB+ RAM)",
+    "description": "Raises SvcHostSplitThresholdInKB to 16 GB to group Windows services into fewer svchost.exe processes without stopping any FiveM PC-Check service.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": true,
+    "minWindowsBuild": 15063,
+    "notes": "Cuts 30-50 background svchost.exe processes safely. For 16 GB to 24 GB RAM systems.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control",
+        "name": "SvcHostSplitThresholdInKB",
+        "valueType": "DWORD",
+        "value": 16777216
+      }
+    ]
+  },
+  {
+    "id": "perf.svchost_split_32gb",
+    "category": "performance",
+    "title": "Reduce svchost.exe Processes (32 GB+ RAM)",
+    "description": "Raises SvcHostSplitThresholdInKB to 32 GB to consolidate Windows services into far fewer svchost.exe processes while keeping every service running.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 15063,
+    "notes": "Cuts 30-50 background svchost.exe processes safely. Recommended for 32 GB+ RAM systems.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control",
+        "name": "SvcHostSplitThresholdInKB",
+        "valueType": "DWORD",
+        "value": 33554432
+      }
+    ]
+  },
+  {
+    "id": "perf.mmcss_audio_priority",
+    "category": "performance",
+    "title": "MMCSS High-Priority Gaming & Pro Audio",
+    "description": "Promotes Windows Audio and Pro Audio MMCSS threads to High scheduling priority to eliminate crackle, dropouts and delayed footsteps under heavy CPU load.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Audio",
+        "name": "Priority",
+        "valueType": "DWORD",
+        "value": 8
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Audio",
+        "name": "GPU Priority",
+        "valueType": "DWORD",
+        "value": 8
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Audio",
+        "name": "Scheduling Category",
+        "valueType": "STRING",
+        "value": "High"
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Audio",
+        "name": "SFIO Priority",
+        "valueType": "STRING",
+        "value": "High"
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Pro Audio",
+        "name": "Priority",
+        "valueType": "DWORD",
+        "value": 8
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Pro Audio",
+        "name": "Scheduling Category",
+        "valueType": "STRING",
+        "value": "High"
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_timer_coalescing",
+    "category": "performance",
+    "title": "Disable Kernel Timer Coalescing",
+    "description": "Sets CoalescingTimerInterval to 0 so Windows does not batch or delay timer interrupts during latency-sensitive gaming.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Recommended on desktop PCs; slightly increases idle wakeups on battery laptops.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Kernel",
+        "name": "CoalescingTimerInterval",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.dwm_low_latency",
+    "category": "performance",
+    "title": "DWM Low-Latency Frame Queue",
+    "description": "Limits Desktop Window Manager queued frames (FrameLatency=2) and disables legacy DirectDraw sync for snappier windowed and borderless gameplay.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows\\DWM",
+        "name": "FrameLatency",
+        "valueType": "DWORD",
+        "value": 2
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\Windows\\DWM",
+        "name": "ForceDirectDrawSync",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.amd_x3d_dual_ccd_fix",
+    "category": "performance",
+    "title": "AMD Ryzen Dual-CCD X3D Game Detection Fix",
+    "description": "Ensures Windows Game Mode & Game Bar detection stay enabled for AMD 3D V-Cache CCD core parking (7900X3D/7950X3D/9950X3D) while keeping Game DVR recording off.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 19041,
+    "notes": "Specifically for dual-CCD Ryzen X3D CPUs (7900X3D, 7950X3D, 9900X3D, 9950X3D).",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\GameBar",
+        "name": "AutoGameModeEnabled",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\GameBar",
+        "name": "AllowAutoGameMode",
+        "valueType": "DWORD",
+        "value": 1
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "System\\GameConfigStore",
+        "name": "GameDVR_Enabled",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+        "name": "AppCaptureEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.intel_prefer_pcores",
+    "category": "performance",
+    "title": "Intel Hybrid CPU: Prefer Performance Cores (P-Cores)",
+    "description": "Configures Windows heterogeneous scheduling policy to route game threads to Intel P-Cores first on 12th/13th/14th Gen and Core Ultra CPUs.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 22000,
+    "notes": "Only effective on Intel hybrid P-Core/E-Core processors; harmless on AMD CPUs.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\54533251-82be-4824-96c1-47b60b740d00\\7f2f5cfa-f10c-4823-b5e1-e93ae85f46b5",
+        "name": "ACSettingIndex",
+        "valueType": "DWORD",
+        "value": 2
+      },
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\54533251-82be-4824-96c1-47b60b740d00\\93b8b6dc-0698-4d1c-9ee4-0644e900c85d",
+        "name": "ACSettingIndex",
+        "valueType": "DWORD",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "id": "perf.nvidia_disable_dynamic_pstate",
+    "category": "performance",
+    "title": "Disable NVIDIA Dynamic P-State Clock Drops",
+    "description": "Prevents NVIDIA desktop GPUs from downclocking aggressively between light and heavy frames to eliminate micro-stutters.",
+    "risk": "advanced",
+    "recommended": false,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Desktop NVIDIA GPUs only. Increases idle GPU power draw slightly.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0000",
+        "name": "DisableDynamicPstate",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  }
+]

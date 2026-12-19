@@ -1,0 +1,27 @@
+[
+  {
+    "id": "cs2",
+    "name": "Counter-Strike 2",
+    "allowedCidrs": ["155.133.224.0/19", "162.254.192.0/21", "146.66.152.0/21"]
+  },
+  {
+    "id": "valorant",
+    "name": "VALORANT",
+    "allowedCidrs": ["162.249.72.0/21", "185.40.64.0/22", "192.207.0.0/22"]
+  },
+  {
+    "id": "apex",
+    "name": "Apex Legends",
+    "allowedCidrs": ["52.28.0.0/16", "18.194.0.0/15", "35.156.0.0/14"]
+  },
+  {
+    "id": "fortnite",
+    "name": "Fortnite",
+    "allowedCidrs": ["52.58.0.0/15", "18.184.0.0/15", "3.120.0.0/14"]
+  },
+  {
+    "id": "lol",
+    "name": "League of Legends",
+    "allowedCidrs": ["185.40.64.0/22", "162.249.72.0/21"]
+  }
+]

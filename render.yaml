@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: krovex-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "4000"
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_URL
+        sync: false
+      - key: WEB_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SERVER_PEPPER
+        sync: false
+      - key: ADMIN_API_SECRET
+        sync: false
+      - key: ADMIN_TOTP_SECRET
+        sync: false
+      - key: PADDLE_WEBHOOK_SECRET
+        sync: false
+      - key: BOT_SERVICE_TOKEN
+        sync: false
+      - key: JWT_PRIVATE_KEY_PEM
+        sync: false
+      - key: JWT_PUBLIC_KEY_PEM
+        sync: false

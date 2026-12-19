@@ -1,0 +1,50 @@
+name: Krovex CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-monorepo:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build & test .NET 8 Helper
+        run: dotnet test apps/helper.tests/Krovex.Helper.Tests.csproj --configuration Release
+
+      - name: Build shared package & generate Prisma client
+        run: |
+          pnpm build:shared
+          pnpm --filter @krovex/api prisma:generate
+
+      - name: Run API integration tests
+        run: pnpm --filter @krovex/api test
+
+      - name: Strict TypeScript typecheck across monorepo
+        run: pnpm typecheck
+
+      - name: Build Desktop, API, Web, and Bot
+        run: |
+          pnpm build:desktop
+          pnpm --filter @krovex/api build
+          pnpm --filter @krovex/web build
+          pnpm --filter @krovex/bot build

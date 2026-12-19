@@ -1,0 +1,37 @@
+#!/usr/sbin/nft -f
+flush ruleset
+
+table inet filter {
+  chain input {
+    type filter hook input priority 0; policy drop;
+
+    iif "lo" accept
+    ct state established,related accept
+    ct state invalid drop
+
+    # ICMP rate-limited for latency probing
+    ip protocol icmp limit rate 20/second accept
+    ip6 nexthdr icmpv6 limit rate 20/second accept
+
+    # Hardened SSH + WireGuard UDP
+    tcp dport 22 ct state new limit rate 10/minute accept
+    udp dport {{ wg_port }} accept
+  }
+
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    iifname "wg0" accept
+    oifname "wg0" ct state established,related accept
+  }
+
+  chain output {
+    type filter hook output priority 0; policy accept;
+  }
+}
+
+table ip nat {
+  chain postrouting {
+    type nat hook postrouting priority 100; policy accept;
+    oifname != "lo" ip saddr 10.66.0.0/16 masquerade
+  }
+}

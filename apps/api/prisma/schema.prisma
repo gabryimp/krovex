@@ -1,0 +1,247 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum LicensePlan {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+  LIFETIME
+}
+
+enum LicenseStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+  SUSPENDED
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  username        String?
+  passwordHash    String?
+  discordId       String?   @unique
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  role            UserRole  @default(USER)
+  totpSecret      String?
+  totpEnabled     Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  licenses           License[]
+  orders             Order[]
+  sessions           UserSession[]
+  verificationTokens VerificationToken[]
+  desktopAuthCodes   DesktopAuthCode[]
+}
+
+model Order {
+  id              String   @id @default(cuid())
+  provider        String
+  providerOrderId String   @unique
+  amountCents     Int
+  currency        String   @default("EUR")
+  status          String
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id])
+  createdAt       DateTime @default(now())
+
+  licenses License[]
+}
+
+model License {
+  id              String        @id @default(cuid())
+  keyHash         String        @unique
+  keyMasked       String
+  plan            LicensePlan
+  status          LicenseStatus @default(ACTIVE)
+  expiresAt       DateTime?
+  maxDevices      Int           @default(1)
+  lastHwidResetAt DateTime?
+  redeemedAt      DateTime?
+  notes           String?
+  userId          String?
+  user            User?         @relation(fields: [userId], references: [id])
+  orderId         String?
+  order           Order?        @relation(fields: [orderId], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  devices       Device[]
+  refreshTokens RefreshToken[]
+}
+
+model Device {
+  id         String   @id @default(cuid())
+  licenseId  String
+  license    License  @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  hwidHash   String
+  label      String
+  firstSeen  DateTime @default(now())
+  lastSeen   DateTime @default(now())
+  lastIpHash String
+
+  refreshTokens RefreshToken[]
+
+  @@unique([licenseId, hwidHash])
+}
+
+model RefreshToken {
+  id           String    @id @default(cuid())
+  tokenHash    String    @unique
+  licenseId    String
+  license      License   @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  deviceId     String
+  device       Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  createdAt    DateTime  @default(now())
+}
+
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  provider    String
+  eventId     String   @unique
+  eventType   String
+  processedAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actor     String
+  action    String
+  target    String
+  metaJson  String
+  ipHash    String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+}
+
+model AppVersion {
+  id                 String   @id @default(cuid())
+  version            String
+  channel            String   @default("stable")
+  notes              String
+  minRequiredVersion String
+  downloadUrl        String
+  sha256             String
+  createdAt          DateTime @default(now())
+
+  @@unique([version, channel])
+}
+
+model UserSession {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  ipHash    String
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model VerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // EMAIL_VERIFY | PASSWORD_RESET
+  codeHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, type])
+}
+
+model DesktopAuthCode {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash      String    @unique
+  codeChallenge String?
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+model Coupon {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  percentOff  Int
+  creatorName String?
+  maxUses     Int       @default(100)
+  uses        Int       @default(0)
+  active      Boolean   @default(true)
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model InAppBanner {
+  id            String   @id @default("singleton")
+  enabled       Boolean  @default(false)
+  title         String   @default("Krovex")
+  message       String   @default("")
+  level         String   @default("info")
+  latestVersion String   @default("0.2.0")
+  changelog     String   @default("")
+  updatedAt     DateTime @updatedAt
+}
+
+model HwidBlacklist {
+  id        String   @id @default(cuid())
+  hwidHash  String   @unique
+  reason    String
+  createdAt DateTime @default(now())
+}
+
+model SupportTicket {
+  id        String               @id
+  userId    String
+  userEmail String
+  username  String
+  category  String
+  subject   String
+  status    String               @default("OPEN")
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  replies   SupportTicketReply[]
+
+  @@index([userId])
+  @@index([status])
+}
+
+model SupportTicketReply {
+  id        String        @id @default(cuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender    String // customer | staff
+  author    String
+  message   String
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId])
+}
+
+model DiscordLink {
+  id        String   @id @default(cuid())
+  discordId String   @unique
+  licenseId String   @unique
+  createdAt DateTime @default(now())
+}

@@ -1,0 +1,50 @@
+appId: gg.krovex.desktop
+productName: Krovex
+copyright: Copyright © 2026 Krovex
+asar: true
+directories:
+  buildResources: build
+  output: dist-installer
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+  - from: ../helper/bin/Release/net8.0-windows/publish
+    to: helper
+    filter:
+      - '**/*'
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  verifyUpdateCodeSignature: false
+  # Configure Azure Key Vault / EV Authenticode signing in CI via WIN_CSC_LINK + WIN_CSC_KEY_PASSWORD
+nsis:
+  oneClick: false
+  perMachine: true
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Krovex
+  uninstallDisplayName: Krovex
+  artifactName: Krovex-Setup-${version}.exe
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  include: build/installer.nsh
+  displayLanguageSelector: true
+  installerLanguages:
+    - en_US
+    - it_IT
+    - es_ES
+    - fr_FR
+    - de_DE
+    - pt_PT
+publish:
+  provider: generic
+  url: https://downloads.krovex.gg/releases/stable

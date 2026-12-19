@@ -1,0 +1,71 @@
+---
+- name: Provision hardened Krovex WireGuard relay node (Debian 12)
+  hosts: wireguard_nodes
+  become: true
+  tasks:
+    - name: Install WireGuard, nftables, unattended-upgrades, and Prometheus node exporter
+      apt:
+        update_cache: true
+        name:
+          - wireguard
+          - nftables
+          - unattended-upgrades
+          - prometheus-node-exporter
+          - curl
+        state: present
+
+    - name: Harden SSH daemon
+      lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - { regexp: '^#?PasswordAuthentication', line: 'PasswordAuthentication no' }
+        - { regexp: '^#?PermitRootLogin', line: 'PermitRootLogin prohibit-password' }
+        - { regexp: '^#?X11Forwarding', line: 'X11Forwarding no' }
+      notify: Restart ssh
+
+    - name: Apply kernel BBR and network sysctl tuning
+      copy:
+        src: sysctl-krovex.conf
+        dest: /etc/sysctl.d/99-krovex-route.conf
+        mode: '0644'
+      notify: Reload sysctl
+
+    - name: Deploy nftables firewall rules
+      template:
+        src: nftables.conf.j2
+        dest: /etc/nftables.conf
+        mode: '0600'
+      notify: Reload nftables
+
+    - name: Enable unattended security upgrades
+      copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+        mode: '0644'
+
+    - name: Ensure nftables and prometheus-node-exporter are enabled
+      systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop:
+        - nftables
+        - prometheus-node-exporter
+
+  handlers:
+    - name: Restart ssh
+      systemd:
+        name: ssh
+        state: restarted
+
+    - name: Reload sysctl
+      command: sysctl --system
+
+    - name: Reload nftables
+      systemd:
+        name: nftables
+        state: reloaded

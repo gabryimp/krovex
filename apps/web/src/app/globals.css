@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  background-color: #08090c;
+  color: #e8eaed;
+  scroll-behavior: smooth;
+}
+
+.kx-grid {
+  background-image: radial-gradient(rgba(232, 234, 237, 0.065) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.font-mono-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes kx-shimmer {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+@keyframes kx-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes kx-scan {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.65;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateY(600%);
+    opacity: 0;
+  }
+}
+
+.kx-btn-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.kx-btn-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: kx-shimmer 3.2s infinite ease-in-out;
+  pointer-events: none;
+}
+
+.kx-float-slow {
+  animation: kx-float 6s ease-in-out infinite;
+}
+
+.kx-scanline {
+  animation: kx-scan 3.4s linear infinite;
+}
+
+.kx-card-glow {
+  transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.kx-card-glow:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 75, 43, 0.45);
+  box-shadow: 0 18px 44px -18px rgba(255, 75, 43, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kx-btn-shimmer::after,
+  .kx-float-slow,
+  .kx-scanline {
+    animation: none;
+  }
+}
