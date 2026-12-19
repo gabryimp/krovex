@@ -283,7 +283,7 @@ function configureSecurityHeaders(): void {
     try {
       return new URL(licenseClient?.getApiBaseUrl() ?? 'https://krovex-api.onrender.com').origin;
     } catch {
-      return 'https://api.krovex.gg';
+      return 'https://krovex-api.onrender.com';
     }
   })();
 

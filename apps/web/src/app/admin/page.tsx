@@ -28,7 +28,7 @@ import {
   Trash2,
 } from 'lucide-react';
 
-const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:4000';
+const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'https://krovex-api.onrender.com';
 const SESSION_KEY = 'krovex.admin.sessionToken';
 const SESSION_EXP_KEY = 'krovex.admin.sessionExp';
 
@@ -259,7 +259,7 @@ export default function AdminPage() {
         setOrders(d.orders ?? []);
       }
     } catch {
-      setErrorMsg('Impossibile contattare il server API (http://localhost:4000).');
+      setErrorMsg('Impossibile contattare il server API Krovex.');
     } finally {
       setBusy(false);
     }

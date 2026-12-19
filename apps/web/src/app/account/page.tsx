@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { useWebLang } from '@/components/LanguageContext';
 
-const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:4000';
+const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'https://krovex-api.onrender.com';
 const SESSION_KEY = 'krovex_web_session_token';
 
 interface AuthUser {
