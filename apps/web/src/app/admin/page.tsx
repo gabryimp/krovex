@@ -129,95 +129,11 @@ interface OrderRow {
 
 type AdminTab = 'overview' | 'analytics' | 'licenses' | 'orders' | 'coupons' | 'banner' | 'security';
 
-const DEMO_STATS: Stats = {
-  totalLicenses: 142,
-  activeLicenses: 128,
-  revokedLicenses: 6,
-  totalDevices: 139,
-  totalOrders: 134,
-  revenueCents: 486200,
-};
-
-const DEMO_LICENSES: LicenseRow[] = [
-  { id: 'lic_demo_01', keyMasked: 'KRVX-9F2A-****-8C1E', plan: 'LIFETIME', status: 'ACTIVE', expiresAt: null, maxDevices: 2, createdAt: new Date(Date.now() - 86400000 * 12).toISOString() },
-  { id: 'lic_demo_02', keyMasked: 'KRVX-4B8D-****-2A7F', plan: 'YEARLY', status: 'ACTIVE', expiresAt: new Date(Date.now() + 86400000 * 320).toISOString(), maxDevices: 1, createdAt: new Date(Date.now() - 86400000 * 5).toISOString() },
-  { id: 'lic_demo_03', keyMasked: 'KRVX-7C11-****-9E3B', plan: 'MONTHLY', status: 'SUSPENDED', expiresAt: new Date(Date.now() + 86400000 * 18).toISOString(), maxDevices: 1, createdAt: new Date(Date.now() - 86400000 * 2).toISOString() },
-];
-
-const DEMO_COUPONS: CouponRecord[] = [
-  { code: 'BETA20', percentOff: 20, maxUses: 200, usesCount: 34, creatorName: 'Lancio Krovex', active: true, createdAt: new Date().toISOString() },
-  { code: 'FIVEM15', percentOff: 15, maxUses: 100, usesCount: 19, creatorName: 'Partner Streamer RP', active: true, createdAt: new Date().toISOString() },
-];
-
-const DEMO_ORDERS: OrderRow[] = [
-  { id: 'ord_demo_1', provider: 'paddle', providerOrderId: 'txn_01j8krovex001', amountCents: 6999, currency: 'EUR', status: 'paid', userId: 'usr_1', userEmail: 'pro.player@krovex.gg', createdAt: new Date(Date.now() - 3600_000 * 2).toISOString() },
-  { id: 'ord_demo_2', provider: 'paddle', providerOrderId: 'txn_01j8krovex002', amountCents: 3499, currency: 'EUR', status: 'paid', userId: 'usr_2', userEmail: 'fivem.rp@demo.it', createdAt: new Date(Date.now() - 86400_000 * 1).toISOString() },
-  { id: 'ord_demo_3', provider: 'paddle', providerOrderId: 'txn_01j8krovex003', amountCents: 999, currency: 'EUR', status: 'refunded', userId: 'usr_3', userEmail: 'test.refund@demo.it', createdAt: new Date(Date.now() - 86400_000 * 3).toISOString() },
-];
-
-const DEMO_INFRA: InfraStatus = {
-  checkedAt: new Date().toISOString(),
-  uptimeSeconds: 18420,
-  memoryMb: 64,
-  services: [
-    { id: 'api', name: 'API Licenze & Auth', status: 'online', detail: 'Fastify v5 · Modalità Anteprima' },
-    { id: 'db', name: 'Database PostgreSQL', status: 'online', detail: 'Schema Prisma pronto' },
-    { id: 'route', name: 'Nodi Krovex Route', status: 'standby', detail: 'WireGuard in attesa di VPS' },
-    { id: 'bot', name: 'Bot Discord', status: 'standby', detail: 'Pronto per token Discord' },
-  ],
-};
-
-const DEMO_ANALYTICS: AnalyticsSnapshot = {
-  checkedAt: new Date().toISOString(),
-  webOnlineNow: 18,
-  desktopOnlineNow: 47,
-  totalEvents: 1284,
-  downloadsCount: 93,
-  topTweaks: [
-    { name: 'MMCSS Gaming Priority', count: 84 },
-    { name: 'Disable MPO (Multi-Plane Overlay)', count: 72 },
-    { name: 'Network Throttling OFF', count: 69 },
-    { name: 'Win32PrioritySeparation 0x26', count: 55 },
-  ],
-  topPresets: [
-    { name: 'FiveM Safe Mode + NVIDIA', count: 61 },
-    { name: 'CS2 + VALORANT Competitive', count: 44 },
-    { name: 'AI Auto-Config', count: 38 },
-  ],
-  topPages: [
-    { name: 'dashboard', count: 190 },
-    { name: 'tweaks', count: 142 },
-    { name: 'tuning', count: 98 },
-    { name: 'cleaner', count: 87 },
-  ],
-  topFeatures: [
-    { name: 'Smart Boost', count: 112 },
-    { name: 'FiveM PC-Check Guard', count: 89 },
-    { name: 'Ghost Devices Cleaner', count: 54 },
-  ],
-  topSimulator: [
-    { name: 'autoconfig', count: 76 },
-    { name: 'presets', count: 64 },
-    { name: 'tweaks', count: 51 },
-  ],
-  languages: [
-    { name: 'it', count: 74 },
-    { name: 'en', count: 41 },
-    { name: 'es', count: 12 },
-  ],
-  recentEvents: [
-    { source: 'desktop', category: 'tweak', name: 'MMCSS Gaming Priority', at: new Date().toISOString() },
-    { source: 'web', category: 'download', name: 'Krovex-Setup-0.1.0.exe', at: new Date(Date.now() - 40000).toISOString() },
-    { source: 'desktop', category: 'preset', name: 'FiveM Safe Mode', at: new Date(Date.now() - 95000).toISOString() },
-  ],
-};
-
 export default function AdminPage() {
   const [adminUsername, setAdminUsername] = useState('');
   const [adminSecret, setAdminSecret] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [sessionToken, setSessionToken] = useState<string | null>(null);
-  const demoMode = false;
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [rangeDays, setRangeDays] = useState<7 | 30 | 90>(30);
@@ -278,7 +194,7 @@ export default function AdminPage() {
   const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | 'paid' | 'refunded'>('all');
   const [orderSearch, setOrderSearch] = useState('');
 
-  const isLoggedIn = Boolean(sessionToken) || demoMode;
+  const isLoggedIn = Boolean(sessionToken);
 
   const authHeaders = useCallback((): Record<string, string> => {
     const h: Record<string, string> = { 'content-type': 'application/json' };
@@ -291,19 +207,6 @@ export default function AdminPage() {
   }, [sessionToken, adminSecret, totpCode]);
 
   const loadAll = useCallback(async () => {
-    if (demoMode) {
-      setStats(DEMO_STATS);
-      setInfra(DEMO_INFRA);
-      setAnalytics(DEMO_ANALYTICS);
-      setLicenses(DEMO_LICENSES);
-      setCoupons(DEMO_COUPONS);
-      setOrders(DEMO_ORDERS);
-      setAudits([
-        { id: '1', actor: 'admin', action: 'license.generate', target: 'LIFETIME x1', createdAt: new Date().toISOString() },
-        { id: '2', actor: 'utente@demo.it', action: 'license.redeem', target: 'lic_demo_01', createdAt: new Date(Date.now() - 3600000).toISOString() },
-      ]);
-      return;
-    }
     if (!sessionToken) return;
     setBusy(true);
     setErrorMsg(null);
@@ -360,7 +263,7 @@ export default function AdminPage() {
     } finally {
       setBusy(false);
     }
-  }, [authHeaders, demoMode, sessionToken]);
+  }, [authHeaders, sessionToken]);
 
   useEffect(() => {
     const saved = localStorage.getItem(SESSION_KEY);
@@ -375,7 +278,7 @@ export default function AdminPage() {
   }, [isLoggedIn, loadAll]);
 
   useEffect(() => {
-    if (!isLoggedIn || demoMode || !sessionToken) return;
+    if (!isLoggedIn || !sessionToken) return;
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => {
       fetch(`${API_URL}/v1/admin/licenses/search?q=${encodeURIComponent(searchQuery)}`, {
@@ -392,7 +295,7 @@ export default function AdminPage() {
       window.clearTimeout(timer);
       ctrl.abort();
     };
-  }, [authHeaders, demoMode, isLoggedIn, searchQuery, sessionToken]);
+  }, [authHeaders, isLoggedIn, searchQuery, sessionToken]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -438,19 +341,6 @@ export default function AdminPage() {
     setBusy(true);
     setStatusMsg(null);
     setErrorMsg(null);
-    if (demoMode) {
-      const fake: GeneratedKey[] = Array.from({ length: quantity }).map((_, i) => ({
-        id: `demo_${Date.now()}_${i}`,
-        key: `KRVX-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
-        plan,
-        expiresAt: null,
-        tag: keyTag,
-      }));
-      setGeneratedKeys(fake);
-      setStatusMsg(`Generate ${fake.length} chiavi demo (${plan}).`);
-      setBusy(false);
-      return;
-    }
     try {
       const res = await fetch(`${API_URL}/v1/admin/licenses/generate`, {
         method: 'POST',
@@ -483,10 +373,6 @@ export default function AdminPage() {
   };
 
   const licenseAction = async (id: string, action: 'suspend' | 'reactivate' | 'revoke' | 'extend' | 'reset-hwid') => {
-    if (demoMode) {
-      setStatusMsg(`Azione demo eseguita: ${action} su ${id}`);
-      return;
-    }
     const endpoint =
       action === 'extend'
         ? `/v1/admin/licenses/${id}/extend`
@@ -508,22 +394,6 @@ export default function AdminPage() {
 
   const createCoupon = async () => {
     if (!newCouponCode.trim()) return;
-    if (demoMode) {
-      setCoupons((prev) => [
-        {
-          code: newCouponCode.trim().toUpperCase(),
-          percentOff: newCouponPct,
-          maxUses: newCouponMax,
-          usesCount: 0,
-          creatorName: newCouponCreator || 'Partner',
-          active: true,
-          createdAt: new Date().toISOString(),
-        },
-        ...prev,
-      ]);
-      setNewCouponCode('');
-      return;
-    }
     const res = await fetch(`${API_URL}/v1/admin/coupons`, {
       method: 'POST',
       headers: authHeaders(),
@@ -542,10 +412,6 @@ export default function AdminPage() {
   };
 
   const deleteCoupon = async (code: string) => {
-    if (demoMode) {
-      setCoupons((prev) => prev.filter((c) => c.code !== code));
-      return;
-    }
     await fetch(`${API_URL}/v1/admin/coupons/${encodeURIComponent(code)}`, {
       method: 'DELETE',
       headers: authHeaders(),
@@ -554,10 +420,6 @@ export default function AdminPage() {
   };
 
   const saveBanner = async () => {
-    if (demoMode) {
-      setStatusMsg('Banner e versione aggiornati (modalità anteprima).');
-      return;
-    }
     const res = await fetch(`${API_URL}/v1/admin/banner`, {
       method: 'POST',
       headers: authHeaders(),
@@ -568,11 +430,6 @@ export default function AdminPage() {
 
   const connectSupportCode = async () => {
     if (!supportCodeInput.trim()) return;
-    if (demoMode) {
-      setSupportSession({ code: supportCodeInput.trim(), licenseId: 'lic_demo_01' });
-      setStatusMsg('Connesso alla sessione assistenza 15 min (Anteprima).');
-      return;
-    }
     try {
       const res = await fetch(`${API_URL}/v1/admin/support/connect`, {
         method: 'POST',
@@ -596,10 +453,6 @@ export default function AdminPage() {
 
   const sendSupportCmd = async (action: string, label: string) => {
     if (!supportSession) return;
-    if (demoMode) {
-      setStatusMsg(`Comando assistenza inviato: ${label}`);
-      return;
-    }
     const res = await fetch(`${API_URL}/v1/admin/support/command`, {
       method: 'POST',
       headers: authHeaders(),
@@ -611,10 +464,6 @@ export default function AdminPage() {
   const replyAdminTicket = async (ticketId: string, status: 'ANSWERED' | 'CLOSED') => {
     const msg = (ticketReplyDrafts[ticketId] ?? '').trim() || (status === 'CLOSED' ? 'Ticket chiuso dallo staff.' : '');
     if (!msg) return;
-    if (demoMode) {
-      setStatusMsg(`Risposta inviata al ticket ${ticketId}.`);
-      return;
-    }
     const res = await fetch(`${API_URL}/v1/admin/tickets/${encodeURIComponent(ticketId)}/reply`, {
       method: 'POST',
       headers: authHeaders(),
@@ -629,11 +478,6 @@ export default function AdminPage() {
 
   const addBlacklist = async () => {
     if (!newHwid.trim()) return;
-    if (demoMode) {
-      setBlacklist((prev) => [{ hwid: newHwid.trim(), reason: newHwidReason, createdAt: new Date().toISOString() }, ...prev]);
-      setNewHwid('');
-      return;
-    }
     const res = await fetch(`${API_URL}/v1/admin/hwid-blacklist`, {
       method: 'POST',
       headers: authHeaders(),
@@ -647,13 +491,23 @@ export default function AdminPage() {
   };
 
   const revenueSeries = useMemo(() => {
-    const count = rangeDays === 7 ? 7 : rangeDays === 30 ? 12 : 16;
-    const base = Math.max(40, Math.round(((stats?.revenueCents ?? 240000) / 100) / count));
-    return Array.from({ length: count }).map((_, i) => ({
-      label: `G${i + 1}`,
-      eur: Math.round(base * (0.65 + ((i * 19) % 7) * 0.12)),
+    const buckets = rangeDays === 7 ? 7 : rangeDays === 30 ? 10 : 12;
+    const now = Date.now();
+    const spanMs = rangeDays * 24 * 60 * 60 * 1000;
+    const bucketMs = spanMs / buckets;
+    const totals = Array<number>(buckets).fill(0);
+    for (const o of orders) {
+      if (o.status !== 'paid') continue;
+      const t = new Date(o.createdAt).getTime();
+      if (!Number.isFinite(t) || t < now - spanMs || t > now) continue;
+      const idx = Math.min(buckets - 1, Math.max(0, Math.floor((t - (now - spanMs)) / bucketMs)));
+      totals[idx] = (totals[idx] ?? 0) + o.amountCents / 100;
+    }
+    return totals.map((eur, i) => ({
+      label: `P${i + 1}`,
+      eur: Math.round(eur * 100) / 100,
     }));
-  }, [rangeDays, stats]);
+  }, [rangeDays, orders]);
 
   // SCHERMATA LOGIN ADMIN RISERVATA (IN ITALIANO)
   if (!isLoggedIn) {
@@ -744,11 +598,6 @@ export default function AdminPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-white">Pannello Amministrazione Krovex</h1>
-            {demoMode && (
-              <span className="rounded-full border border-kx-warning/40 bg-kx-warning-muted px-2.5 py-0.5 font-mono text-[10px] font-semibold text-kx-warning">
-                ANTEPRIMA LOCALE
-              </span>
-            )}
           </div>
           <p className="mt-1 text-xs text-kx-muted">
             Gestione completa di licenze, vendite, utenti online, coupon, aggiornamenti e assistenza remota.
@@ -874,7 +723,7 @@ export default function AdminPage() {
                 <span className="font-mono text-[10px] text-kx-muted">{infra?.memoryMb ?? 0} MB RAM</span>
               </div>
               <div className="space-y-2.5">
-                {(infra?.services ?? DEMO_INFRA.services).map((s) => (
+                {(infra?.services ?? []).map((s) => (
                   <div key={s.id} className="flex items-center justify-between rounded-kx border border-kx-border bg-kx-bg px-3.5 py-2.5">
                     <div>
                       <p className="text-xs font-medium text-white">{s.name}</p>
