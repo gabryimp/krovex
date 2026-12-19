@@ -10,21 +10,28 @@ import {
   PermissionFlagsBits,
   REST,
   Routes,
+  type ButtonInteraction,
+  type CategoryChannel,
   type ChatInputCommandInteraction,
+  type Guild,
   type GuildMember,
+  type Role,
+  type TextChannel,
 } from 'discord.js';
 import { SLASH_COMMANDS } from './commands.js';
 
 const BRAND_ACCENT = 0xff4b2b;
 const BRAND_SUCCESS = 0x3ddc84;
+const BRAND_INFO = 0x3b82f6;
+const BRAND_WARNING = 0xf59e0b;
 
 const BOT_TOKEN = process.env['DISCORD_BOT_TOKEN'] ?? '';
 const CLIENT_ID = process.env['DISCORD_CLIENT_ID'] ?? '';
 const GUILD_ID = process.env['DISCORD_GUILD_ID'] ?? '';
 const CUSTOMER_ROLE_ID = process.env['DISCORD_CUSTOMER_ROLE_ID'] ?? '';
 const TICKET_CATEGORY_ID = process.env['DISCORD_TICKET_CATEGORY_ID'] ?? '';
-const API_URL = (process.env['KROVEX_API_URL'] ?? 'http://localhost:4000').replace(/\/$/, '');
-const WEB_URL = (process.env['KROVEX_WEB_URL'] ?? 'https://krovex.gg').replace(/\/$/, '');
+const API_URL = (process.env['KROVEX_API_URL'] ?? 'https://krovex-api.onrender.com').replace(/\/$/, '');
+const WEB_URL = (process.env['KROVEX_WEB_URL'] ?? 'https://krovex-tau.vercel.app').replace(/\/$/, '');
 const BOT_SERVICE_TOKEN = process.env['BOT_SERVICE_TOKEN'] ?? 'dev-bot-service-token';
 const ADMIN_SECRET = process.env['ADMIN_API_SECRET'] ?? 'dev-admin-secret';
 const ADMIN_TOTP_SECRET = process.env['ADMIN_TOTP_SECRET'] ?? 'JBSWY3DPEHPK3PXP';
@@ -62,33 +69,379 @@ function adminHeaders() {
   };
 }
 
+function buildFaqEmbed(): EmbedBuilder {
+  return new EmbedBuilder()
+    .setColor(BRAND_INFO)
+    .setTitle('Krovex — Domande Frequenti (FAQ)')
+    .addFields(
+      {
+        name: '🛡️ È sicuro per FiveM PC-Check e Anti-Cheat?',
+        value:
+          'Sì. Krovex ha il **FiveM PC-Check Guard** integrato, zero DLL injection e non tocca mai Windows Defender, Vanguard, EAC, BattlEye o i servizi richiesti dai PC-Check.',
+      },
+      {
+        name: '↩️ Posso annullare le modifiche?',
+        value:
+          'Sì, al 100%. Ogni tweak crea un backup cifrato **Windows DPAPI** + punto di ripristino. Puoi fare rollback singolo o ripristinare tutto in 1 clic.',
+      },
+      {
+        name: '🔑 Come attivo la mia chiave?',
+        value: `Registrati su ${WEB_URL}/account, verifica l’email, riscatta la chiave \`KRVX-...\` e poi usa \`/redeem\` qui su Discord per ricevere il ruolo **Customer**.`,
+      },
+      {
+        name: '💻 Cambio PC: come resetto l’HWID?',
+        value: `Puoi fare il reset gratuito ogni 30 giorni da ${WEB_URL}/account oppure usando \`/resethwid\`.`,
+      }
+    )
+    .setFooter({ text: 'Hai ancora dubbi? Apri un ticket nel canale dedicato!' });
+}
+
+function buildTicketPanelPayload() {
+  const embed = new EmbedBuilder()
+    .setColor(BRAND_ACCENT)
+    .setTitle('🎫 Centro Assistenza Krovex')
+    .setDescription(
+      'Seleziona una categoria qui sotto per aprire un **ticket privato** con lo staff Krovex:\n\n' +
+        '• **Acquisto / Licenza** — Info piani, pagamenti o consegna chiavi\n' +
+        '• **Supporto Tecnico** — Installazione, errori o configurazione\n' +
+        '• **FiveM PC-Check** — Verifica stato servizi e ottimizzazione RP\n' +
+        '• **HWID / Account** — Reset dispositivo o problemi di accesso'
+    )
+    .setFooter({ text: 'Non condividere mai password o chiavi in chat pubblica.' });
+
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId('krovex_tkt_buy').setLabel('Acquisto').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('krovex_tkt_tech').setLabel('Supporto Tecnico').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('krovex_tkt_fivem').setLabel('FiveM PC-Check').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('krovex_tkt_hwid').setLabel('HWID / Account').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('krovex_open_faq').setLabel('FAQ').setStyle(ButtonStyle.Secondary)
+  );
+
+  return { embeds: [embed], components: [row] };
+}
+
+async function createTicketChannel(
+  guild: Guild,
+  user: { id: string; username: string },
+  clientUserId: string | undefined,
+  categoryLabel: string,
+  reason: string
+): Promise<TextChannel> {
+  const staffRole = guild.roles.cache.find((r) => r.name.toLowerCase() === 'staff');
+  const category =
+    (TICKET_CATEGORY_ID ? guild.channels.cache.get(TICKET_CATEGORY_ID) : null) ??
+    guild.channels.cache.find((c) => c.type === ChannelType.GuildCategory && c.name.toLowerCase().includes('supporto'));
+
+  const safeUser = user.username.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'user';
+  const channelName = `ticket-${safeUser}`;
+
+  const overwrites = [
+    { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+    {
+      id: user.id,
+      allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory],
+    },
+    ...(staffRole
+      ? [
+          {
+            id: staffRole.id,
+            allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory],
+          },
+        ]
+      : []),
+    ...(clientUserId
+      ? [
+          {
+            id: clientUserId,
+            allow: [
+              PermissionFlagsBits.ViewChannel,
+              PermissionFlagsBits.SendMessages,
+              PermissionFlagsBits.ManageChannels,
+              PermissionFlagsBits.ReadMessageHistory,
+            ],
+          },
+        ]
+      : []),
+  ];
+
+  const channel = await guild.channels.create({
+    name: channelName,
+    type: ChannelType.GuildText,
+    parent: category?.id ?? undefined,
+    permissionOverwrites: overwrites,
+  });
+
+  const controls = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setCustomId('krovex_claim_ticket').setLabel('Prendi in carico').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('krovex_close_ticket').setLabel('Chiudi Ticket').setStyle(ButtonStyle.Danger)
+  );
+
+  await channel.send({
+    content: `<@${user.id}>${staffRole ? ` · <@&${staffRole.id}>` : ''}`,
+    embeds: [
+      new EmbedBuilder()
+        .setColor(BRAND_ACCENT)
+        .setTitle(`Ticket Aperto — ${categoryLabel}`)
+        .setDescription(
+          `**Dettagli:** ${reason}\n\nUn membro dello staff ti risponderà al più presto. Nel frattempo descrivi il problema o il tuo PC.`
+        )
+        .setTimestamp(),
+    ],
+    components: [controls],
+  });
+
+  return channel;
+}
+
+async function ensureRole(guild: Guild, name: string, color: number, hoist = false): Promise<Role> {
+  const existing = guild.roles.cache.find((r) => r.name.toLowerCase() === name.toLowerCase());
+  if (existing) return existing;
+  return guild.roles.create({ name, color, hoist, reason: 'Krovex /setup-server' });
+}
+
+async function ensureCategory(
+  guild: Guild,
+  name: string,
+  staffOnly = false,
+  staffRoleId?: string
+): Promise<CategoryChannel> {
+  const existing = guild.channels.cache.find(
+    (c): c is CategoryChannel => c.type === ChannelType.GuildCategory && c.name.toLowerCase() === name.toLowerCase()
+  );
+  if (existing) return existing;
+  return guild.channels.create({
+    name,
+    type: ChannelType.GuildCategory,
+    permissionOverwrites: staffOnly
+      ? [
+          { id: guild.id, deny: [PermissionFlagsBits.ViewChannel] },
+          ...(staffRoleId ? [{ id: staffRoleId, allow: [PermissionFlagsBits.ViewChannel] }] : []),
+          ...(guild.client.user ? [{ id: guild.client.user.id, allow: [PermissionFlagsBits.ViewChannel] }] : []),
+        ]
+      : undefined,
+  });
+}
+
+async function ensureTextChannel(
+  guild: Guild,
+  name: string,
+  parentId: string,
+  opts?: { readOnly?: boolean; staffOnly?: boolean; staffRoleId?: string; topic?: string }
+): Promise<{ channel: TextChannel; created: boolean }> {
+  const existing = guild.channels.cache.find(
+    (c): c is TextChannel => c.type === ChannelType.GuildText && c.name === name
+  );
+  if (existing) return { channel: existing, created: false };
+
+  const overwrites = [];
+  if (opts?.staffOnly) {
+    overwrites.push({ id: guild.id, deny: [PermissionFlagsBits.ViewChannel] });
+    if (opts.staffRoleId) {
+      overwrites.push({
+        id: opts.staffRoleId,
+        allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages],
+      });
+    }
+  } else if (opts?.readOnly) {
+    overwrites.push({ id: guild.id, deny: [PermissionFlagsBits.SendMessages] });
+    if (opts.staffRoleId) {
+      overwrites.push({ id: opts.staffRoleId, allow: [PermissionFlagsBits.SendMessages] });
+    }
+  }
+  if (guild.client.user && overwrites.length > 0) {
+    overwrites.push({
+      id: guild.client.user.id,
+      allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ManageChannels],
+    });
+  }
+
+  const ch = await guild.channels.create({
+    name,
+    type: ChannelType.GuildText,
+    parent: parentId,
+    topic: opts?.topic,
+    permissionOverwrites: overwrites.length > 0 ? overwrites : undefined,
+  });
+  return { channel: ch, created: true };
+}
+
+async function setupServer(guild: Guild): Promise<string> {
+  // 1. Ruoli
+  await ensureRole(guild, 'Founder', 0xff4b2b, true);
+  const staffRole = await ensureRole(guild, 'Staff', 0x3b82f6, true);
+  await ensureRole(guild, 'Customer', 0x3ddc84, true);
+  await ensureRole(guild, 'Beta Tester', 0xf59e0b, true);
+
+  // 2. Categorie
+  const infoCat = await ensureCategory(guild, '📌 INFORMAZIONI');
+  const supportCat = await ensureCategory(guild, '🎫 SUPPORTO');
+  const communityCat = await ensureCategory(guild, '💬 COMMUNITY');
+  const staffCat = await ensureCategory(guild, '🛡️ STAFF', true, staffRole.id);
+
+  // 3. Canali Informazioni
+  const rules = await ensureTextChannel(guild, 'regole', infoCat.id, {
+    readOnly: true,
+    staffRoleId: staffRole.id,
+    topic: 'Regole ufficiali del server Krovex',
+  });
+  if (rules.created) {
+    await rules.channel.send({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(BRAND_ACCENT)
+          .setTitle('Regolamento Ufficiale Krovex')
+          .setDescription(
+            '1. Rispetta tutti i membri e lo staff.\n' +
+              '2. Vietato spam, scam, link sospetti o pubblicità non autorizzata.\n' +
+              '3. **Non condividere mai** chiavi licenza, password o codici 2FA in pubblico.\n' +
+              '4. Per assistenza, acquisti o FiveM PC-Check apri un ticket nel canale `#apri-ticket`.\n' +
+              '5. Krovex è un software legittimo di ottimizzazione PC — vietato discutere cheat o exploit.'
+          )
+          .setFooter({ text: 'Permanendo nel server accetti automaticamente queste regole.' }),
+      ],
+    });
+  }
+
+  await ensureTextChannel(guild, 'annunci', infoCat.id, {
+    readOnly: true,
+    staffRoleId: staffRole.id,
+    topic: 'Aggiornamenti e annunci ufficiali Krovex',
+  });
+
+  const pricing = await ensureTextChannel(guild, 'prezzi-e-piani', infoCat.id, {
+    readOnly: true,
+    staffRoleId: staffRole.id,
+    topic: 'Piani ufficiali e acquisto Krovex',
+  });
+  if (pricing.created) {
+    await pricing.channel.send({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(BRAND_ACCENT)
+          .setTitle('Piani Krovex & Consegna Immediata')
+          .setDescription('Scegli il piano adatto a te. Tutti i tweak sono reversibili e 100% Anti-Cheat Safe.')
+          .addFields(
+            { name: 'Monthly', value: '`€4.99 / mese`\nApp completa + 92 tweak + AI Auto-Config', inline: true },
+            { name: 'Quarterly', value: '`€12.99 / 3 mesi`\nTutto incluso + priorità supporto', inline: true },
+            { name: 'Yearly', value: '`€39.99 / anno`\nRisparmi il 33% + priorità update', inline: true },
+            { name: 'Lifetime', value: '`€79.99 una tantum`\nNessun abbonamento', inline: true }
+          ),
+      ],
+      components: [
+        new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setLabel('Acquista ora').setStyle(ButtonStyle.Link).setURL(`${WEB_URL}/pricing`),
+          new ButtonBuilder().setLabel('Area Clienti').setStyle(ButtonStyle.Link).setURL(`${WEB_URL}/account`)
+        ),
+      ],
+    });
+  }
+
+  const download = await ensureTextChannel(guild, 'download', infoCat.id, {
+    readOnly: true,
+    staffRoleId: staffRole.id,
+    topic: 'Download ufficiale Krovex Desktop & verifica SHA-256',
+  });
+  if (download.created) {
+    await download.channel.send({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(BRAND_SUCCESS)
+          .setTitle('Download Ufficiale Krovex Desktop')
+          .setDescription(
+            'Scarica **solo** dal link ufficiale qui sotto e verifica sempre l’hash **SHA-256** nella pagina download.\n\n' +
+              '• Windows 10 / 11 (x64)\n• Helper `.NET 8` + Backup DPAPI inclusi\n• FiveM PC-Check Guard attivo di default'
+          ),
+      ],
+      components: [
+        new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder().setLabel('Scarica Krovex').setStyle(ButtonStyle.Link).setURL(`${WEB_URL}/download`),
+          new ButtonBuilder().setCustomId('krovex_open_faq').setLabel('Leggi FAQ').setStyle(ButtonStyle.Secondary)
+        ),
+      ],
+    });
+  }
+
+  await ensureTextChannel(guild, 'changelog', infoCat.id, {
+    readOnly: true,
+    staffRoleId: staffRole.id,
+    topic: 'Note di rilascio Krovex',
+  });
+
+  // 4. Canali Supporto
+  const ticketCh = await ensureTextChannel(guild, 'apri-ticket', supportCat.id, {
+    readOnly: true,
+    staffRoleId: staffRole.id,
+    topic: 'Apri un ticket privato per acquisti o supporto',
+  });
+  if (ticketCh.created) {
+    await ticketCh.channel.send(buildTicketPanelPayload());
+  }
+
+  const verifyCh = await ensureTextChannel(guild, 'verifica-licenza', supportCat.id, {
+    topic: 'Usa /redeem <chiave> per ricevere il ruolo Customer',
+  });
+  if (verifyCh.created) {
+    await verifyCh.channel.send({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(BRAND_SUCCESS)
+          .setTitle('Verifica la tua Licenza Krovex')
+          .setDescription(
+            'Hai già acquistato una chiave?\n' +
+              '1. Scrivi `/redeem <LA-TUA-CHIAVE>` qui (risposta privata visibile solo a te!)\n' +
+              '2. Ricevi automaticamente il ruolo **Customer**\n' +
+              '3. Usa `/status` o `/resethwid` in qualsiasi momento.'
+          ),
+      ],
+    });
+  }
+
+  // 5. Community
+  await ensureTextChannel(guild, 'general', communityCat.id, { topic: 'Chat generale community Krovex' });
+  await ensureTextChannel(guild, 'risultati-fps', communityCat.id, { topic: 'Condividi i tuoi risultati before/after' });
+  await ensureTextChannel(guild, 'config-pc', communityCat.id, { topic: 'Parliamo di GPU, CPU, RAM e ottimizzazioni' });
+
+  // 6. Staff
+  await ensureTextChannel(guild, 'staff-chat', staffCat.id, {
+    staffOnly: true,
+    staffRoleId: staffRole.id,
+    topic: 'Chat interna riservata allo staff',
+  });
+  await ensureTextChannel(guild, 'staff-logs', staffCat.id, {
+    staffOnly: true,
+    staffRoleId: staffRole.id,
+    topic: 'Log operativi Krovex',
+  });
+
+  return 'Server Krovex popolato con successo: **4 ruoli**, **4 categorie**, **12 canali** e pannelli interattivi (Regole, Prezzi, Download, Verifica, Ticket)!';
+}
+
 async function handleCommand(interaction: ChatInputCommandInteraction): Promise<void> {
   const { commandName } = interaction;
+
+  if (commandName === 'faq') {
+    await interaction.reply({ embeds: [buildFaqEmbed()], ephemeral: true });
+    return;
+  }
 
   if (commandName === 'buy') {
     const embed = new EmbedBuilder()
       .setColor(BRAND_ACCENT)
-      .setTitle('Krovex — Plans & Instant Delivery')
+      .setTitle('Krovex — Piani & Consegna Immediata')
       .setDescription(
-        'Purchase directly via our website (instant key delivery + EU VAT invoice) or open a `/ticket` for manual support.'
+        'Acquista direttamente dal sito ufficiale oppure apri un ticket in `#apri-ticket` per supporto manuale.'
       )
       .addFields(
-        { name: 'Monthly', value: '`€4.99 / mo`\nCore optimizer + cleaner + profiles', inline: true },
-        { name: 'Quarterly', value: '`€12.99 / 3 mo`\nIncludes Krovex Route', inline: true },
-        { name: 'Yearly (Best Value)', value: '`€39.99 / yr`\nSave 33% + Krovex Route', inline: true },
-        { name: 'Lifetime', value: '`€79.99 one-time`\nNo recurring payments', inline: true }
+        { name: 'Monthly', value: '`€4.99 / mese`\nApp completa + 92 tweak + cleaner', inline: true },
+        { name: 'Quarterly', value: '`€12.99 / 3 mesi`\nInclude Krovex Route', inline: true },
+        { name: 'Yearly (Best Value)', value: '`€39.99 / anno`\nRisparmi il 33%', inline: true },
+        { name: 'Lifetime', value: '`€79.99 una tantum`\nNessun rinnovo', inline: true }
       )
-      .setFooter({ text: 'After checkout, run /redeem <key> to unlock the Customer role.' });
+      .setFooter({ text: 'Dopo l’acquisto usa /redeem <chiave> per ottenere il ruolo Customer.' });
 
     const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setLabel('Buy on Krovex.gg')
-        .setStyle(ButtonStyle.Link)
-        .setURL(`${WEB_URL}/pricing`),
-      new ButtonBuilder()
-        .setLabel('Download App')
-        .setStyle(ButtonStyle.Link)
-        .setURL(`${WEB_URL}/download`)
+      new ButtonBuilder().setLabel('Acquista sul sito').setStyle(ButtonStyle.Link).setURL(`${WEB_URL}/pricing`),
+      new ButtonBuilder().setLabel('Scarica App').setStyle(ButtonStyle.Link).setURL(`${WEB_URL}/download`)
     );
 
     await interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
@@ -119,29 +472,31 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
     };
 
     if (!res.ok || !data.ok || !data.license) {
-      await interaction.editReply(`Redeem failed: \`${data.error ?? 'UNKNOWN_ERROR'}\``);
+      await interaction.editReply(`Riscatto fallito: \`${data.error ?? 'UNKNOWN_ERROR'}\``);
       return;
     }
 
-    if (CUSTOMER_ROLE_ID && interaction.member) {
+    const roleId =
+      CUSTOMER_ROLE_ID ||
+      interaction.guild?.roles.cache.find((r) => r.name.toLowerCase() === 'customer')?.id ||
+      '';
+    if (roleId && interaction.member) {
       try {
-        await (interaction.member as GuildMember).roles.add(CUSTOMER_ROLE_ID);
+        await (interaction.member as GuildMember).roles.add(roleId);
       } catch {
-        // Role hierarchy or permission warning ignored gracefully
+        // Ignored gracefully if role hierarchy is below the role
       }
     }
 
     const embed = new EmbedBuilder()
       .setColor(BRAND_SUCCESS)
-      .setTitle('License Linked')
+      .setTitle('Licenza Collegata!')
       .addFields(
-        { name: 'Plan', value: data.license.plan, inline: true },
-        { name: 'Key', value: `\`${data.license.maskedKey}\``, inline: true },
+        { name: 'Piano', value: data.license.plan, inline: true },
+        { name: 'Chiave', value: `\`${data.license.maskedKey}\``, inline: true },
         {
-          name: 'Expires',
-          value: data.license.expiresAt
-            ? new Date(data.license.expiresAt).toLocaleDateString()
-            : 'Lifetime',
+          name: 'Scadenza',
+          value: data.license.expiresAt ? new Date(data.license.expiresAt).toLocaleDateString('it-IT') : 'Lifetime',
           inline: true,
         }
       );
@@ -170,24 +525,18 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
     };
 
     if (!res.ok || !data.license) {
-      await interaction.editReply(
-        'No Krovex license linked to your Discord account. Run `/redeem <key>` first.'
-      );
+      await interaction.editReply('Nessuna licenza Krovex collegata al tuo Discord. Usa prima `/redeem <chiave>`.');
       return;
     }
 
     const embed = new EmbedBuilder()
       .setColor(data.license.status === 'ACTIVE' ? BRAND_SUCCESS : BRAND_ACCENT)
-      .setTitle('Krovex License Status')
+      .setTitle('Stato Licenza Krovex')
       .addFields(
-        { name: 'Status', value: data.license.status, inline: true },
-        { name: 'Plan', value: data.license.plan, inline: true },
-        {
-          name: 'Devices',
-          value: `${data.license.devicesCount} / ${data.license.maxDevices}`,
-          inline: true,
-        },
-        { name: 'Key', value: `\`${data.license.maskedKey}\``, inline: true },
+        { name: 'Stato', value: data.license.status, inline: true },
+        { name: 'Piano', value: data.license.plan, inline: true },
+        { name: 'Dispositivi', value: `${data.license.devicesCount} / ${data.license.maxDevices}`, inline: true },
+        { name: 'Chiave', value: `\`${data.license.maskedKey}\``, inline: true },
         { name: 'License ID', value: `\`${data.license.id}\``, inline: true }
       );
 
@@ -202,7 +551,7 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
     });
     const st = (await stRes.json()) as { license?: { id: string } };
     if (!stRes.ok || !st.license) {
-      await interaction.editReply('No linked license found. Run `/redeem <key>` first.');
+      await interaction.editReply('Nessuna licenza collegata. Usa prima `/redeem <chiave>`.');
       return;
     }
 
@@ -213,76 +562,84 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
     });
     const body = (await resetRes.json()) as { ok?: boolean; error?: string };
     if (!resetRes.ok) {
-      await interaction.editReply(`HWID reset denied: \`${body.error ?? resetRes.statusText}\``);
+      await interaction.editReply(`Reset HWID negato: \`${body.error ?? resetRes.statusText}\``);
       return;
     }
 
-    await interaction.editReply('HWID reset complete. You can now activate Krovex on your new PC.');
+    await interaction.editReply('Reset HWID completato! Ora puoi attivare Krovex sul tuo nuovo PC.');
     return;
   }
 
   if (commandName === 'ticket') {
     if (!interaction.guild) {
-      await interaction.reply({ content: 'Tickets can only be opened inside the server.', ephemeral: true });
+      await interaction.reply({ content: 'I ticket possono essere aperti solo nel server.', ephemeral: true });
       return;
     }
     await interaction.deferReply({ ephemeral: true });
-    const reason = interaction.options.getString('reason') ?? 'Support / Purchase';
-    const channelName = `ticket-${interaction.user.username.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)}`;
-
-    const channel = await interaction.guild.channels.create({
-      name: channelName,
-      type: ChannelType.GuildText,
-      parent: TICKET_CATEGORY_ID || undefined,
-      permissionOverwrites: [
-        { id: interaction.guild.id, deny: [PermissionFlagsBits.ViewChannel] },
-        {
-          id: interaction.user.id,
-          allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages],
-        },
-        ...(interaction.client.user
-          ? [
-              {
-                id: interaction.client.user.id,
-                allow: [
-                  PermissionFlagsBits.ViewChannel,
-                  PermissionFlagsBits.SendMessages,
-                  PermissionFlagsBits.ManageChannels,
-                ],
-              },
-            ]
-          : []),
-      ],
-    });
-
-    const closeBtn = new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId('krovex_close_ticket')
-        .setLabel('Close Ticket')
-        .setStyle(ButtonStyle.Danger)
+    const reason = interaction.options.getString('reason') ?? 'Supporto / Acquisto';
+    const channel = await createTicketChannel(
+      interaction.guild,
+      interaction.user,
+      interaction.client.user?.id,
+      'Assistenza',
+      reason
     );
-
-    await channel.send({
-      content: `<@${interaction.user.id}>`,
-      embeds: [
-        new EmbedBuilder()
-          .setColor(BRAND_ACCENT)
-          .setTitle('Krovex Ticket Opened')
-          .setDescription(`**Topic:** ${reason}\nA staff member will assist you shortly.`),
-      ],
-      components: [closeBtn],
-    });
-
-    await interaction.editReply(`Ticket created: <#${channel.id}>`);
+    await interaction.editReply(`Ticket creato: <#${channel.id}>`);
     return;
   }
 
+  // Admin / Staff checks
   const isAdmin = Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.Administrator));
-  if (commandName === 'genkey' || commandName === 'revoke' || commandName === 'sales' || commandName === 'announce') {
-    if (!isAdmin) {
-      await interaction.reply({ content: 'Administrator permission required.', ephemeral: true });
+  const canClear = Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages));
+
+  if (commandName === 'clear') {
+    if (!canClear) {
+      await interaction.reply({ content: 'Permesso Gestisci Messaggi richiesto.', ephemeral: true });
       return;
     }
+    const amount = interaction.options.getInteger('amount', true);
+    const ch = interaction.channel;
+    if (!ch || !('bulkDelete' in ch)) {
+      await interaction.reply({ content: 'Impossibile eliminare messaggi in questo canale.', ephemeral: true });
+      return;
+    }
+    await interaction.deferReply({ ephemeral: true });
+    const deleted = await (ch as TextChannel).bulkDelete(amount, true);
+    await interaction.editReply(`Eliminati **${deleted.size}** messaggi.`);
+    return;
+  }
+
+  if (
+    commandName === 'setup-server' ||
+    commandName === 'ticket-panel' ||
+    commandName === 'genkey' ||
+    commandName === 'revoke' ||
+    commandName === 'sales' ||
+    commandName === 'announce'
+  ) {
+    if (!isAdmin) {
+      await interaction.reply({ content: 'Permesso Amministratore richiesto.', ephemeral: true });
+      return;
+    }
+  }
+
+  if (commandName === 'setup-server') {
+    if (!interaction.guild) return;
+    await interaction.deferReply({ ephemeral: true });
+    const summary = await setupServer(interaction.guild);
+    await interaction.editReply(summary);
+    return;
+  }
+
+  if (commandName === 'ticket-panel') {
+    const ch = interaction.channel;
+    if (!ch || !('send' in ch)) {
+      await interaction.reply({ content: 'Canale non valido.', ephemeral: true });
+      return;
+    }
+    await (ch as TextChannel).send(buildTicketPanelPayload());
+    await interaction.reply({ content: 'Pannello assistenza pubblicato!', ephemeral: true });
+    return;
   }
 
   if (commandName === 'genkey') {
@@ -297,12 +654,12 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
     });
     const data = (await res.json()) as { keys?: Array<{ key: string; plan: string }>; error?: string };
     if (!res.ok || !data.keys) {
-      await interaction.editReply(`Failed: \`${data.error ?? res.statusText}\``);
+      await interaction.editReply(`Errore: \`${data.error ?? res.statusText}\``);
       return;
     }
 
     const lines = data.keys.map((k) => `\`${k.key}\` (${k.plan})`).join('\n');
-    await interaction.editReply(`Generated ${data.keys.length} key(s):\n${lines}`);
+    await interaction.editReply(`Generate **${data.keys.length}** chiavi:\n${lines}`);
     return;
   }
 
@@ -314,7 +671,7 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
       headers: adminHeaders(),
       body: '{}',
     });
-    await interaction.editReply(res.ok ? `License \`${id}\` revoked.` : `Revoke failed (${res.status}).`);
+    await interaction.editReply(res.ok ? `Licenza \`${id}\` revocata.` : `Revoca fallita (${res.status}).`);
     return;
   }
 
@@ -322,7 +679,7 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
     await interaction.deferReply({ ephemeral: true });
     const res = await fetch(`${API_URL}/v1/admin/stats`, { headers: adminHeaders() });
     if (!res.ok) {
-      await interaction.editReply(`Failed to fetch stats (${res.status}).`);
+      await interaction.editReply(`Impossibile leggere statistiche (${res.status}).`);
       return;
     }
     const stats = (await res.json()) as {
@@ -335,12 +692,12 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
 
     const embed = new EmbedBuilder()
       .setColor(BRAND_ACCENT)
-      .setTitle('Krovex Live Sales & License Stats')
+      .setTitle('Krovex — Statistiche Live')
       .addFields(
-        { name: 'Active Licenses', value: String(stats.activeLicenses), inline: true },
-        { name: 'Total Licenses', value: String(stats.totalLicenses), inline: true },
-        { name: 'Revoked', value: String(stats.revokedLicenses), inline: true },
-        { name: 'Bound Devices', value: String(stats.totalDevices), inline: true },
+        { name: 'Licenze Attive', value: String(stats.activeLicenses), inline: true },
+        { name: 'Totali', value: String(stats.totalLicenses), inline: true },
+        { name: 'Revocate', value: String(stats.revokedLicenses), inline: true },
+        { name: 'Dispositivi', value: String(stats.totalDevices), inline: true },
         { name: 'Revenue', value: `€${(stats.revenueCents / 100).toFixed(2)}`, inline: true }
       );
     await interaction.editReply({ embeds: [embed] });
@@ -358,6 +715,76 @@ async function handleCommand(interaction: ChatInputCommandInteraction): Promise<
       .setTimestamp();
 
     await interaction.reply({ embeds: [embed] });
+  }
+}
+
+async function handleButton(interaction: ButtonInteraction): Promise<void> {
+  const { customId } = interaction;
+
+  if (customId === 'krovex_open_faq') {
+    await interaction.reply({ embeds: [buildFaqEmbed()], ephemeral: true });
+    return;
+  }
+
+  const ticketCategories: Record<string, { label: string; reason: string }> = {
+    krovex_tkt_buy: { label: 'Acquisto / Licenza', reason: 'Richiesta acquisto o info sui piani Krovex.' },
+    krovex_tkt_tech: { label: 'Supporto Tecnico', reason: 'Richiesta assistenza tecnica o installazione.' },
+    krovex_tkt_fivem: { label: 'FiveM PC-Check', reason: 'Verifica servizi FiveM PC-Check e ottimizzazione RP.' },
+    krovex_tkt_hwid: { label: 'HWID / Account', reason: 'Reset dispositivo HWID o accesso account.' },
+  };
+
+  if (ticketCategories[customId]) {
+    if (!interaction.guild) {
+      await interaction.reply({ content: 'Disponibile solo nel server.', ephemeral: true });
+      return;
+    }
+    await interaction.deferReply({ ephemeral: true });
+    const info = ticketCategories[customId]!;
+    const channel = await createTicketChannel(
+      interaction.guild,
+      interaction.user,
+      interaction.client.user?.id,
+      info.label,
+      info.reason
+    );
+    await interaction.editReply(`Ticket aperto: <#${channel.id}>`);
+    return;
+  }
+
+  if (customId === 'krovex_claim_ticket') {
+    const isStaff =
+      Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) ||
+      Boolean(
+        interaction.guild?.roles.cache.some(
+          (r) =>
+            r.name.toLowerCase() === 'staff' &&
+            (interaction.member as GuildMember | null)?.roles?.cache?.has(r.id)
+        )
+      );
+    if (!isStaff) {
+      await interaction.reply({ content: 'Solo lo Staff può prendere in carico i ticket.', ephemeral: true });
+      return;
+    }
+    await interaction.reply({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(BRAND_WARNING)
+          .setDescription(`Ticket preso in carico da <@${interaction.user.id}>.`),
+      ],
+    });
+    return;
+  }
+
+  if (customId === 'krovex_close_ticket') {
+    const ch = interaction.channel;
+    if (!ch || !('name' in ch) || !ch.name?.startsWith('ticket-')) {
+      await interaction.reply({ content: 'Questo pulsante funziona solo nei canali ticket.', ephemeral: true });
+      return;
+    }
+    await interaction.reply({ content: 'Chiusura del ticket tra 3 secondi...', ephemeral: true });
+    setTimeout(() => {
+      void ch.delete().catch(() => {});
+    }, 3000);
   }
 }
 
@@ -381,23 +808,22 @@ async function main(): Promise<void> {
     if (interaction.isChatInputCommand()) {
       await handleCommand(interaction).catch(async (err) => {
         console.error(err);
-        const msg = 'An unexpected error occurred while processing this command.';
+        const msg = 'Si è verificato un errore durante l’esecuzione del comando.';
         if (interaction.deferred || interaction.replied) {
           await interaction.editReply(msg).catch(() => {});
         } else {
           await interaction.reply({ content: msg, ephemeral: true }).catch(() => {});
         }
       });
-    } else if (interaction.isButton() && interaction.customId === 'krovex_close_ticket') {
-      const ch = interaction.channel;
-      if (!ch || !('name' in ch) || !ch.name?.startsWith('ticket-')) {
-        await interaction.reply({ content: 'This button only works in ticket channels.', ephemeral: true }).catch(() => {});
-        return;
-      }
-      await interaction.reply({ content: 'Closing ticket in 3 seconds...', ephemeral: true }).catch(() => {});
-      setTimeout(() => {
-        void ch.delete().catch(() => {});
-      }, 3000);
+    } else if (interaction.isButton()) {
+      await handleButton(interaction).catch(async (err) => {
+        console.error(err);
+        if (interaction.deferred || interaction.replied) {
+          await interaction.editReply('Errore nella gestione del pulsante.').catch(() => {});
+        } else {
+          await interaction.reply({ content: 'Errore nella gestione del pulsante.', ephemeral: true }).catch(() => {});
+        }
+      });
     }
   });
 

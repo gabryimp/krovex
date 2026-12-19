@@ -3,72 +3,97 @@ import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 export const SLASH_COMMANDS = [
   new SlashCommandBuilder()
     .setName('buy')
-    .setDescription('View Krovex plans and purchase a license key'),
+    .setDescription('Visualizza i piani Krovex e acquista una licenza'),
 
   new SlashCommandBuilder()
     .setName('redeem')
-    .setDescription('Link your Krovex license key to your Discord account and get the Customer role')
+    .setDescription('Collega la tua chiave Krovex a Discord e ottieni il ruolo Customer')
     .addStringOption((opt) =>
-      opt.setName('key').setDescription('Your 16-char Krovex key (XXXX-XXXX-XXXX-XXXX)').setRequired(true)
+      opt.setName('key').setDescription('La tua chiave Krovex (KRVX-XXXX-XXXX-XXXX)').setRequired(true)
     ),
 
   new SlashCommandBuilder()
     .setName('status')
-    .setDescription('Check your linked Krovex license status, expiry, and bound devices'),
+    .setDescription('Controlla stato, scadenza e dispositivi della tua licenza Krovex'),
 
   new SlashCommandBuilder()
     .setName('resethwid')
-    .setDescription('Reset your bound hardware ID (1 reset allowed every 30 days)'),
+    .setDescription('Resetta il tuo HWID (1 reset ogni 30 giorni)'),
+
+  new SlashCommandBuilder()
+    .setName('faq')
+    .setDescription('Domande frequenti su Krovex, FiveM PC-Check, sicurezza e licenze'),
 
   new SlashCommandBuilder()
     .setName('ticket')
-    .setDescription('Open a private support or manual purchase ticket')
+    .setDescription('Apri un ticket privato di assistenza o acquisto')
     .setDMPermission(false)
     .addStringOption((opt) =>
-      opt.setName('reason').setDescription('Support issue or plan you want to buy').setRequired(false)
+      opt.setName('reason').setDescription('Motivo o piano che vuoi acquistare').setRequired(false)
     ),
 
   new SlashCommandBuilder()
+    .setName('setup-server')
+    .setDescription('[Admin] Popola automaticamente ruoli, categorie, canali e pannelli Krovex')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDMPermission(false),
+
+  new SlashCommandBuilder()
+    .setName('ticket-panel')
+    .setDescription('[Admin] Invia il pannello interattivo assistenza/ticket nel canale corrente')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDMPermission(false),
+
+  new SlashCommandBuilder()
     .setName('genkey')
-    .setDescription('[Admin] Generate Krovex license keys directly from Discord')
+    .setDescription('[Admin] Genera chiavi licenza Krovex direttamente da Discord')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .setDMPermission(false)
     .addStringOption((opt) =>
       opt
         .setName('plan')
-        .setDescription('License plan')
+        .setDescription('Piano licenza')
         .setRequired(true)
         .addChoices(
-          { name: 'Monthly (30d)', value: 'MONTHLY' },
-          { name: 'Quarterly (90d)', value: 'QUARTERLY' },
-          { name: 'Yearly (365d)', value: 'YEARLY' },
+          { name: 'Monthly (30g)', value: 'MONTHLY' },
+          { name: 'Quarterly (90g)', value: 'QUARTERLY' },
+          { name: 'Yearly (365g)', value: 'YEARLY' },
           { name: 'Lifetime', value: 'LIFETIME' }
         )
     )
     .addIntegerOption((opt) =>
-      opt.setName('quantity').setDescription('Number of keys (1-20)').setMinValue(1).setMaxValue(20)
+      opt.setName('quantity').setDescription('Numero di chiavi (1-20)').setMinValue(1).setMaxValue(20)
     ),
 
   new SlashCommandBuilder()
     .setName('revoke')
-    .setDescription('[Admin] Revoke a Krovex license by License ID')
+    .setDescription('[Admin] Revoca una licenza Krovex tramite License ID')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .setDMPermission(false)
     .addStringOption((opt) =>
-      opt.setName('license_id').setDescription('License ID to revoke').setRequired(true)
+      opt.setName('license_id').setDescription('ID della licenza da revocare').setRequired(true)
     ),
 
   new SlashCommandBuilder()
     .setName('sales')
-    .setDescription('[Admin] View live Krovex license and revenue statistics')
+    .setDescription('[Admin] Visualizza statistiche live di licenze e vendite')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .setDMPermission(false),
 
   new SlashCommandBuilder()
     .setName('announce')
-    .setDescription('[Admin] Post a branded Krovex announcement in this channel')
+    .setDescription('[Admin] Pubblica un annuncio ufficiale Krovex nel canale corrente')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .setDMPermission(false)
-    .addStringOption((opt) => opt.setName('title').setDescription('Title').setRequired(true))
-    .addStringOption((opt) => opt.setName('message').setDescription('Announcement body').setRequired(true)),
+    .addStringOption((opt) => opt.setName('title').setDescription('Titolo').setRequired(true))
+    .addStringOption((opt) => opt.setName('message').setDescription('Testo annuncio').setRequired(true)),
+
+  new SlashCommandBuilder()
+    .setName('clear')
+    .setDescription('[Admin] Elimina messaggi recenti dal canale corrente (1-100)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
+    .setDMPermission(false)
+    .addIntegerOption((opt) =>
+      opt.setName('amount').setDescription('Quantità di messaggi').setRequired(true).setMinValue(1).setMaxValue(100)
+    ),
 ].map((c) => c.toJSON());
