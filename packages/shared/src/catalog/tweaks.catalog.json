@@ -260,7 +260,7 @@
     "id": "perf.mmcss_gaming",
     "category": "performance",
     "title": "MMCSS & Foreground Game Scheduler Priority",
-    "description": "Removes multimedia network throttling, prioritizes foreground games (Win32PrioritySeparation=38), and sets MMCSS Games task to High priority.",
+    "description": "Sets Games MMCSS Scheduling Category=High, GPU Priority=8, Priority=6, and balanced SystemResponsiveness=10 (prevents background audio/input starvation & micro-stuttering).",
     "risk": "moderate",
     "recommended": true,
     "requiresReboot": true,
@@ -281,7 +281,7 @@
         "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
         "name": "SystemResponsiveness",
         "valueType": "DWORD",
-        "value": 0
+        "value": 10
       },
       {
         "type": "registry",
@@ -314,14 +314,6 @@
         "name": "SFIO Priority",
         "valueType": "STRING",
         "value": "High"
-      },
-      {
-        "type": "registry",
-        "hive": "HKLM",
-        "path": "SYSTEM\\CurrentControlSet\\Control\\PriorityControl",
-        "name": "Win32PrioritySeparation",
-        "valueType": "DWORD",
-        "value": 38
       }
     ]
   },
@@ -473,7 +465,7 @@
     "title": "Disable Nagle Algorithm (TCPNoDelay)",
     "description": "Sets TcpAckFrequency=1, TCPNoDelay=1, and TcpDelAckTicks=0 on active TCP/IP interfaces to send small packets immediately.",
     "risk": "moderate",
-    "recommended": true,
+    "recommended": false,
     "requiresReboot": true,
     "minWindowsBuild": 10240,
     "steps": [
@@ -2134,7 +2126,7 @@
     "title": "Reduce svchost.exe Processes (16 GB+ RAM)",
     "description": "Raises SvcHostSplitThresholdInKB to 16 GB to group Windows services into fewer svchost.exe processes without stopping any FiveM PC-Check service.",
     "risk": "safe",
-    "recommended": true,
+    "recommended": false,
     "requiresReboot": true,
     "minWindowsBuild": 15063,
     "notes": "Cuts 30-50 background svchost.exe processes safely. For 16 GB to 24 GB RAM systems.",
@@ -2175,8 +2167,8 @@
     "category": "performance",
     "title": "MMCSS High-Priority Gaming & Pro Audio",
     "description": "Promotes Windows Audio and Pro Audio MMCSS threads to High scheduling priority to eliminate crackle, dropouts and delayed footsteps under heavy CPU load.",
-    "risk": "safe",
-    "recommended": true,
+    "risk": "moderate",
+    "recommended": false,
     "requiresReboot": true,
     "minWindowsBuild": 10240,
     "steps": [
@@ -2186,7 +2178,7 @@
         "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Audio",
         "name": "Priority",
         "valueType": "DWORD",
-        "value": 8
+        "value": 6
       },
       {
         "type": "registry",
@@ -2218,7 +2210,7 @@
         "path": "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Pro Audio",
         "name": "Priority",
         "valueType": "DWORD",
-        "value": 8
+        "value": 6
       },
       {
         "type": "registry",
