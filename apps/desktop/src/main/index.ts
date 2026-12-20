@@ -23,9 +23,12 @@ import {
   PciInterruptApplyRequestSchema,
   PingHostSchema,
   type AppInfo,
+  type AuditLogEntry,
   type BenchmarkSnapshot,
   type BoostStatus,
+  type FanCurveConfig,
   type GameEntry,
+  type TweakActionResult,
 } from '@krovex/shared';
 import { LocalStore } from './store';
 import { TelemetryService } from './telemetry';
@@ -71,6 +74,53 @@ import {
   setDebloatServiceState,
   uninstallKrovexStartMenu,
 } from './debloatService';
+
+const isShowcaseMode =
+  process.env['KROVEX_SHOWCASE'] === '1' || process.argv.includes('--showcase');
+
+const showcaseAppliedTweaks = new Set<string>();
+const showcaseLogs: AuditLogEntry[] = [];
+const showcaseStartupOverrides = new Map<string, boolean>();
+const showcaseRemovedBloat = new Set<string>();
+const showcaseDisabledServices = new Map<string, boolean>();
+const showcaseInstalledApps = new Set<string>();
+let showcaseFanCurve: FanCurveConfig | null = null;
+let showcaseBoostStatus: BoostStatus = {
+  active: false,
+  preset: null,
+  startedAt: null,
+  activeGameName: null,
+  timerResolutionActive: false,
+  previousPowerPlan: null,
+  closedProcesses: [],
+  stepsLog: [],
+};
+
+function pushShowcaseLog(
+  action: AuditLogEntry['action'],
+  tweakId: string,
+  target: string,
+  oldValue: string,
+  newValue: string,
+  message?: string
+): void {
+  showcaseLogs.unshift({
+    id: `showcase-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    timestamp: new Date().toISOString(),
+    action,
+    tweakId,
+    target,
+    oldValue,
+    newValue,
+    result: 'ok',
+    message: message ? `[SHOWCASE] ${message}` : '[SHOWCASE] Simulato (nessuna modifica a Windows)',
+  });
+  if (showcaseLogs.length > 200) showcaseLogs.length = 200;
+}
+
+function showcaseDelay(ms = 220): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
 
 function writeCrashLog(kind: string, err: unknown): void {
   try {
@@ -456,6 +506,7 @@ function registerIpcHandlers(): void {
     platform: process.platform,
     arch: process.arch,
     isPackaged: app.isPackaged,
+    showcaseMode: isShowcaseMode,
   }));
 
   ipcMain.handle('settings:get', () => store.getSettings());
@@ -561,36 +612,117 @@ function registerIpcHandlers(): void {
   ipcMain.handle('benchmark:clear', () => store.clearBenchmarks());
 
   // Module 3: Tweak Engine & Audit Logs via Named Pipe Helper
-  ipcMain.handle('tweaks:status', () => helperClient.getStatus());
-  ipcMain.handle('tweaks:list', () => helperClient.listTweaks());
-  ipcMain.handle('tweaks:apply', (_event, tweakId: unknown) => {
+  ipcMain.handle('tweaks:status', async () => {
+    if (isShowcaseMode) {
+      return {
+        connected: true,
+        elevated: true,
+        version: app.getVersion(),
+        restorePointCreatedThisSession: true,
+        rebootRequired: false,
+      };
+    }
+    return helperClient.getStatus();
+  });
+  ipcMain.handle('tweaks:list', async () => {
+    const list = await helperClient.listTweaks();
+    if (!isShowcaseMode) return list;
+    return list.map((t) => ({
+      ...t,
+      applied: showcaseAppliedTweaks.has(t.id),
+      hasBackup: showcaseAppliedTweaks.has(t.id),
+      supported: true,
+    }));
+  });
+  ipcMain.handle('tweaks:apply', async (_event, tweakId: unknown): Promise<TweakActionResult> => {
     assertAuthorized();
     if (typeof tweakId !== 'string' || !tweakId.trim()) {
       throw new Error('Invalid tweakId');
     }
-    return helperClient.applyTweak(tweakId.trim());
+    const id = tweakId.trim();
+    if (isShowcaseMode) {
+      await showcaseDelay(180);
+      showcaseAppliedTweaks.add(id);
+      pushShowcaseLog('apply', id, 'Registry / Policy (Dry-Run)', 'default', 'optimized');
+      return { ok: true, tweakId: id, applied: true, requiresReboot: false };
+    }
+    return helperClient.applyTweak(id);
   });
-  ipcMain.handle('tweaks:revert', (_event, tweakId: unknown) => {
+  ipcMain.handle('tweaks:revert', async (_event, tweakId: unknown): Promise<TweakActionResult> => {
     assertAuthorized();
     if (typeof tweakId !== 'string' || !tweakId.trim()) {
       throw new Error('Invalid tweakId');
     }
-    return helperClient.revertTweak(tweakId.trim());
+    const id = tweakId.trim();
+    if (isShowcaseMode) {
+      await showcaseDelay(160);
+      showcaseAppliedTweaks.delete(id);
+      pushShowcaseLog('revert', id, 'Registry / Policy (Dry-Run)', 'optimized', 'default');
+      return { ok: true, tweakId: id, applied: false, requiresReboot: false };
+    }
+    return helperClient.revertTweak(id);
   });
-  ipcMain.handle('tweaks:apply-recommended', () => {
+  ipcMain.handle('tweaks:apply-recommended', async () => {
     assertAuthorized();
+    if (isShowcaseMode) {
+      await showcaseDelay(450);
+      const list = await helperClient.listTweaks();
+      const rec = list.filter((t) => t.recommended);
+      const results: TweakActionResult[] = [];
+      for (const t of rec) {
+        showcaseAppliedTweaks.add(t.id);
+        results.push({ ok: true, tweakId: t.id, applied: true, requiresReboot: false });
+      }
+      pushShowcaseLog('apply', 'recommended_pack', 'Recommended Pack', 'default', `${rec.length} tweaks`);
+      return results;
+    }
     return helperClient.applyRecommended();
   });
-  ipcMain.handle('tweaks:revert-last', () => helperClient.revertLast());
-  ipcMain.handle('tweaks:restore-all', () => helperClient.restoreAll());
-  ipcMain.handle('tweaks:request-elevation', () => helperClient.requestElevation());
+  ipcMain.handle('tweaks:revert-last', async () => {
+    if (isShowcaseMode) {
+      await showcaseDelay(180);
+      const last = Array.from(showcaseAppliedTweaks).pop();
+      if (last) {
+        showcaseAppliedTweaks.delete(last);
+        pushShowcaseLog('revert', last, 'Last Tweak', 'optimized', 'default');
+        return { ok: true, tweakId: last, applied: false };
+      }
+      return { ok: true, tweakId: 'none', applied: false };
+    }
+    return helperClient.revertLast();
+  });
+  ipcMain.handle('tweaks:restore-all', async () => {
+    if (isShowcaseMode) {
+      await showcaseDelay(320);
+      const count = showcaseAppliedTweaks.size;
+      showcaseAppliedTweaks.clear();
+      pushShowcaseLog('restore_all', 'all', 'Windows Defaults', `${count} active`, '0 active');
+      return [{ ok: true, tweakId: 'restore_all', applied: false }];
+    }
+    return helperClient.restoreAll();
+  });
+  ipcMain.handle('tweaks:request-elevation', () => {
+    if (isShowcaseMode) return true;
+    return helperClient.requestElevation();
+  });
   ipcMain.handle('tweaks:fivem-pc-check', () => helperClient.checkFiveMPcCheck());
-  ipcMain.handle('tweaks:fivem-pc-repair', () => {
+  ipcMain.handle('tweaks:fivem-pc-repair', async () => {
     assertAuthorized();
+    if (isShowcaseMode) {
+      await showcaseDelay(300);
+      pushShowcaseLog('verify', 'fivem.pc_check', 'FiveM PC-Check Guard', 'checked', 'verified');
+      return helperClient.checkFiveMPcCheck();
+    }
     return helperClient.repairFiveMPcCheck();
   });
 
-  ipcMain.handle('logs:list', () => helperClient.listLogs());
+  ipcMain.handle('logs:list', async () => {
+    if (isShowcaseMode) {
+      const realLogs = await helperClient.listLogs().catch(() => []);
+      return [...showcaseLogs, ...realLogs];
+    }
+    return helperClient.listLogs();
+  });
   ipcMain.handle('logs:export-txt', async () => {
     const entries = await helperClient.listLogs();
     const { canceled, filePath } = await dialog.showSaveDialog({
@@ -729,6 +861,12 @@ function registerIpcHandlers(): void {
     assertAuthorized();
     if (!Array.isArray(rawIds)) return [];
     const ids = rawIds.filter((id): id is string => typeof id === 'string');
+    if (isShowcaseMode) {
+      await showcaseDelay(300);
+      for (const id of ids) showcaseAppliedTweaks.add(id);
+      pushShowcaseLog('apply', 'community_preset', 'Preset Import', 'default', `${ids.length} tweaks`);
+      return ids.map((id) => ({ ok: true, tweakId: id, applied: true }));
+    }
     const results = [];
     for (const id of ids) {
       results.push(await helperClient.applyTweak(id));
@@ -745,16 +883,53 @@ function registerIpcHandlers(): void {
     refreshTrayMenu();
   };
 
-  ipcMain.handle('boost:status', () => helperClient.boostStatus());
+  ipcMain.handle('boost:status', () => {
+    if (isShowcaseMode) return showcaseBoostStatus;
+    return helperClient.boostStatus();
+  });
   ipcMain.handle('boost:apps', () => helperClient.boostListApps());
   ipcMain.handle('boost:start', async (_event, rawReq: unknown) => {
     assertAuthorized();
     const req = BoostStartRequestSchema.parse(rawReq);
+    if (isShowcaseMode) {
+      await showcaseDelay(300);
+      showcaseBoostStatus = {
+        active: true,
+        preset: req.preset,
+        startedAt: new Date().toISOString(),
+        activeGameName: null,
+        timerResolutionActive: true,
+        previousPowerPlan: 'Balanced',
+        closedProcesses: req.closeApps,
+        stepsLog: [
+          `[SHOWCASE] Preset ${req.preset} attivato (dry-run)`,
+          '[SHOWCASE] Timer Resolution 0.5 ms simulato',
+          '[SHOWCASE] Power Plan High Performance simulato',
+        ],
+      };
+      emitBoostStatus(showcaseBoostStatus);
+      return showcaseBoostStatus;
+    }
     const status = await helperClient.boostStart(req);
     emitBoostStatus(status);
     return status;
   });
   ipcMain.handle('boost:stop', async () => {
+    if (isShowcaseMode) {
+      await showcaseDelay(200);
+      showcaseBoostStatus = {
+        active: false,
+        preset: null,
+        startedAt: null,
+        activeGameName: null,
+        timerResolutionActive: false,
+        previousPowerPlan: null,
+        closedProcesses: [],
+        stepsLog: [],
+      };
+      emitBoostStatus(showcaseBoostStatus);
+      return showcaseBoostStatus;
+    }
     const status = await helperClient.boostStop();
     emitBoostStatus(status);
     return status;
@@ -805,7 +980,7 @@ function registerIpcHandlers(): void {
     if (typeof gameId !== 'string') throw new Error('Invalid gameId');
     const profile = GameProfileSettingsSchema.parse(rawProfile);
     const updated = store.updateGameProfile(gameId, profile);
-    if (updated?.exePath) {
+    if (!isShowcaseMode && updated?.exePath) {
       await helperClient
         .applyGameSettings({
           exePath: updated.exePath,
@@ -859,92 +1034,188 @@ function registerIpcHandlers(): void {
     return runTraceroute(validated);
   });
   ipcMain.handle('network:benchmark-dns', () => benchmarkDnsProviders());
-  ipcMain.handle('network:apply-dns', (_event, rawReq: unknown) => {
+  ipcMain.handle('network:apply-dns', async (_event, rawReq: unknown) => {
     assertAuthorized();
     const req = CustomDnsRequestSchema.parse(rawReq);
+    if (isShowcaseMode) {
+      await showcaseDelay(240);
+      return { ok: true, message: `[SHOWCASE] DNS ${req.primary} / ${req.secondary} simulato` };
+    }
     return helperClient.applyCustomDns(req.primary, req.secondary);
   });
-  ipcMain.handle('network:reset-stack', () => {
+  ipcMain.handle('network:reset-stack', async () => {
     assertAuthorized();
+    if (isShowcaseMode) {
+      await showcaseDelay(350);
+      return { ok: true, message: '[SHOWCASE] Reset Winsock / TCP-IP simulato' };
+    }
     return helperClient.resetNetworkStack();
   });
   ipcMain.handle('network:connections', () => listActiveConnections());
 
   ipcMain.handle('cleaner:scan', () => scanCleanerCategories());
-  ipcMain.handle('cleaner:clean', (_event, rawReq: unknown) => {
+  ipcMain.handle('cleaner:clean', async (_event, rawReq: unknown) => {
     assertAuthorized();
     const req = CleanerRunRequestSchema.parse(rawReq);
+    if (isShowcaseMode) {
+      await showcaseDelay(420);
+      const dry = runCleaner({ ...req, dryRun: true });
+      return { ...dry, dryRun: req.dryRun };
+    }
     return runCleaner(req);
   });
-  ipcMain.handle('cleaner:startup-list', () => listStartupItems());
-  ipcMain.handle('cleaner:startup-toggle', (_event, itemId: unknown, enabled: unknown) => {
+  ipcMain.handle('cleaner:startup-list', async () => {
+    const list = await listStartupItems();
+    if (!isShowcaseMode) return list;
+    return list.map((item) =>
+      showcaseStartupOverrides.has(item.id)
+        ? { ...item, enabled: showcaseStartupOverrides.get(item.id)! }
+        : item
+    );
+  });
+  ipcMain.handle('cleaner:startup-toggle', async (_event, itemId: unknown, enabled: unknown) => {
     assertAuthorized();
     if (typeof itemId !== 'string' || typeof enabled !== 'boolean') {
       throw new Error('Invalid startup toggle arguments');
     }
+    if (isShowcaseMode) {
+      await showcaseDelay(150);
+      showcaseStartupOverrides.set(itemId, enabled);
+      const list = await listStartupItems();
+      return list.map((item) =>
+        showcaseStartupOverrides.has(item.id)
+          ? { ...item, enabled: showcaseStartupOverrides.get(item.id)! }
+          : item
+      );
+    }
     return toggleStartupItem(itemId, enabled);
   });
-  ipcMain.handle('cleaner:repair-system', () => {
+  ipcMain.handle('cleaner:repair-system', async () => {
     assertAuthorized();
+    if (isShowcaseMode) {
+      await showcaseDelay(600);
+      return { ok: true, summary: '[SHOWCASE] DISM + SFC simulato (nessuna modifica)' };
+    }
     return helperClient.repairSystemFiles();
   });
   ipcMain.handle('cleaner:ghosts-scan', () => scanGhostDevices());
-  ipcMain.handle('cleaner:ghosts-remove', () => {
+  ipcMain.handle('cleaner:ghosts-remove', async () => {
     assertAuthorized();
+    if (isShowcaseMode) {
+      await showcaseDelay(350);
+      return { ok: true, removedCount: 3, failedCount: 0 };
+    }
     return removeGhostDevices();
   });
-  ipcMain.handle('cleaner:clean-ram', () => {
+  ipcMain.handle('cleaner:clean-ram', async () => {
     assertAuthorized();
+    if (isShowcaseMode) {
+      await showcaseDelay(320);
+      return {
+        ok: true,
+        freedMb: 1240,
+        freeBeforeMb: 9800,
+        freeAfterMb: 11040,
+        trimmedProcesses: 42,
+      };
+    }
     return cleanRamStandby();
   });
   ipcMain.handle('cleaner:list-processes', () => {
     assertAuthorized();
     return listActiveProcesses();
   });
-  ipcMain.handle('cleaner:kill-process', (_event, pid: unknown) => {
+  ipcMain.handle('cleaner:kill-process', async (_event, pid: unknown) => {
     assertAuthorized();
     if (typeof pid !== 'number' || !Number.isInteger(pid)) {
       return { ok: false, error: 'Invalid PID' };
+    }
+    if (isShowcaseMode) {
+      await showcaseDelay(150);
+      return { ok: true };
     }
     return killActiveProcess(pid);
   });
 
   // Hardware Tuning: GPU OC, Fan Curve & Interrupt / MSI Policy
   ipcMain.handle('tuning:gpu-info', () => helperClient.getGpuInfo());
-  ipcMain.handle('tuning:gpu-apply', (_event, rawReq: unknown) => {
+  ipcMain.handle('tuning:gpu-apply', async (_event, rawReq: unknown) => {
     assertAuthorized();
     const req = GpuTuningApplyRequestSchema.parse(rawReq);
+    if (isShowcaseMode) {
+      await showcaseDelay(260);
+      return { ok: true, message: '[SHOWCASE] Profilo GPU simulato (nessuna modifica hardware)' };
+    }
     return helperClient.applyGpuTuning(req);
   });
-  ipcMain.handle('tuning:gpu-reset', () => helperClient.resetGpuTuning());
-  ipcMain.handle('tuning:fan-get', () => helperClient.getFanCurve());
-  ipcMain.handle('tuning:fan-apply', (_event, rawCfg: unknown) => {
+  ipcMain.handle('tuning:gpu-reset', async () => {
+    if (isShowcaseMode) {
+      await showcaseDelay(200);
+      return { ok: true, message: '[SHOWCASE] Reset GPU simulato' };
+    }
+    return helperClient.resetGpuTuning();
+  });
+  ipcMain.handle('tuning:fan-get', async () => {
+    if (isShowcaseMode && showcaseFanCurve) return showcaseFanCurve;
+    return helperClient.getFanCurve();
+  });
+  ipcMain.handle('tuning:fan-apply', async (_event, rawCfg: unknown) => {
     assertAuthorized();
     const cfg = FanCurveConfigSchema.parse(rawCfg);
+    if (isShowcaseMode) {
+      await showcaseDelay(240);
+      showcaseFanCurve = cfg;
+      return { ok: true, message: '[SHOWCASE] Curva ventole simulata' };
+    }
     return helperClient.applyFanCurve(cfg);
   });
   ipcMain.handle('tuning:cpu-topology', () => helperClient.getCpuTopology());
   ipcMain.handle('tuning:interrupts-list', () => helperClient.listInterruptDevices());
-  ipcMain.handle('tuning:interrupts-apply', (_event, rawReq: unknown) => {
+  ipcMain.handle('tuning:interrupts-apply', async (_event, rawReq: unknown) => {
     assertAuthorized();
     const req = PciInterruptApplyRequestSchema.parse(rawReq);
+    if (isShowcaseMode) {
+      await showcaseDelay(220);
+      return { ok: true, requiresReboot: false, message: '[SHOWCASE] MSI / Affinity simulato' };
+    }
     return helperClient.applyInterruptPolicy(req);
   });
-  ipcMain.handle('tuning:interrupts-auto', () => {
+  ipcMain.handle('tuning:interrupts-auto', async () => {
     assertAuthorized();
+    if (isShowcaseMode) {
+      await showcaseDelay(340);
+      return { ok: true, requiresReboot: false, message: '[SHOWCASE] Auto-Ottimizzazione PCIe simulata' };
+    }
     return helperClient.autoOptimizeInterrupts();
   });
-  ipcMain.handle('tuning:interrupts-reset', (_event, instanceId: unknown) => {
+  ipcMain.handle('tuning:interrupts-reset', async (_event, instanceId: unknown) => {
     if (typeof instanceId !== 'string' || !instanceId.trim()) {
       throw new Error('Invalid PCI instanceId');
+    }
+    if (isShowcaseMode) {
+      await showcaseDelay(180);
+      return { ok: true, requiresReboot: false, message: '[SHOWCASE] Reset dispositivo PCIe simulato' };
     }
     return helperClient.resetInterruptDevice(instanceId.trim());
   });
 
   // BIOS Guide (read-only detection + 1-click UEFI reboot + restore point + system tools)
   ipcMain.handle('bios:get-info', () => getBiosSystemInfo());
-  ipcMain.handle('bios:reboot-uefi', () => rebootToBios());
-  ipcMain.handle('bios:create-restore-point', () => createWindowsRestorePoint());
+  ipcMain.handle('bios:reboot-uefi', async () => {
+    if (isShowcaseMode) {
+      await showcaseDelay(250);
+      return { ok: true, error: '[SHOWCASE] Riavvio UEFI bloccato in modalità demo.' };
+    }
+    return rebootToBios();
+  });
+  ipcMain.handle('bios:create-restore-point', async () => {
+    if (isShowcaseMode) {
+      await showcaseDelay(500);
+      pushShowcaseLog('restore_point', 'vss', 'Windows Restore Point', 'none', 'Krovex-Showcase');
+      return { ok: true, name: 'Krovex-Showcase (Simulato)' };
+    }
+    return createWindowsRestorePoint();
+  });
   ipcMain.handle('bios:open-system-tool', (_event, tool: unknown) => {
     const allowed: SystemToolId[] = [
       'device_manager',
@@ -970,39 +1241,90 @@ function registerIpcHandlers(): void {
     }
     return openWindowsSystemTool(tool as SystemToolId);
   });
-  ipcMain.handle('bios:restart-spooler', () => restartPrintSpooler());
+  ipcMain.handle('bios:restart-spooler', async () => {
+    if (isShowcaseMode) {
+      await showcaseDelay(220);
+      return { ok: true };
+    }
+    return restartPrintSpooler();
+  });
   ipcMain.handle('bios:run-diagnostics', () => runHardwareDiagnostics());
 
   // Windows Debloat & Safe Services Manager
-  ipcMain.handle('debloat:scan', () => scanDebloatStatus());
-  ipcMain.handle('debloat:remove-app', (_event, appId: unknown) => {
+  ipcMain.handle('debloat:scan', async () => {
+    const res = await scanDebloatStatus();
+    if (!isShowcaseMode) return res;
+    return {
+      ...res,
+      apps: res.apps.map((a) => (showcaseRemovedBloat.has(a.id) ? { ...a, installed: false } : a)),
+      services: res.services.map((s) =>
+        showcaseDisabledServices.has(s.id)
+          ? {
+              ...s,
+              state: showcaseDisabledServices.get(s.id) ? ('disabled' as const) : ('active' as const),
+              startType: showcaseDisabledServices.get(s.id) ? 'Disabled' : 'Manual',
+            }
+          : s
+      ),
+    };
+  });
+  ipcMain.handle('debloat:remove-app', async (_event, appId: unknown) => {
     assertAuthorized();
     if (typeof appId !== 'string' || !appId.trim()) {
       return { ok: false, error: 'ID applicazione non valido.' };
     }
+    if (isShowcaseMode) {
+      await showcaseDelay(280);
+      showcaseRemovedBloat.add(appId.trim());
+      return { ok: true };
+    }
     return removeBloatApp(appId.trim());
   });
-  ipcMain.handle('debloat:set-service', (_event, serviceGroupId: unknown, disable: unknown) => {
+  ipcMain.handle('debloat:set-service', async (_event, serviceGroupId: unknown, disable: unknown) => {
     assertAuthorized();
     if (typeof serviceGroupId !== 'string' || typeof disable !== 'boolean') {
       return { ok: false, error: 'Parametri servizio non validi.' };
     }
+    if (isShowcaseMode) {
+      await showcaseDelay(220);
+      showcaseDisabledServices.set(serviceGroupId.trim(), disable);
+      return { ok: true };
+    }
     return setDebloatServiceState(serviceGroupId.trim(), disable);
   });
-  ipcMain.handle('debloat:list-installables', () => listInstallableSoftware());
-  ipcMain.handle('debloat:install-item', (_event, itemId: unknown) => {
+  ipcMain.handle('debloat:list-installables', async () => {
+    const list = await listInstallableSoftware();
+    if (!isShowcaseMode) return list;
+    return list.map((item) =>
+      showcaseInstalledApps.has(item.id) ? { ...item, installed: true } : item
+    );
+  });
+  ipcMain.handle('debloat:install-item', async (_event, itemId: unknown) => {
     assertAuthorized();
     if (typeof itemId !== 'string' || !itemId.trim()) {
       return { ok: false, error: 'ID software non valido.' };
     }
+    if (isShowcaseMode) {
+      await showcaseDelay(420);
+      showcaseInstalledApps.add(itemId.trim());
+      return { ok: true };
+    }
     return installSoftwareItem(itemId.trim());
   });
-  ipcMain.handle('debloat:install-krovex-start', () => {
+  ipcMain.handle('debloat:install-krovex-start', async () => {
     assertAuthorized();
+    if (isShowcaseMode) {
+      await showcaseDelay(450);
+      return { ok: true };
+    }
     return installKrovexStartMenu();
   });
-  ipcMain.handle('debloat:uninstall-krovex-start', () => {
+  ipcMain.handle('debloat:uninstall-krovex-start', async () => {
     assertAuthorized();
+    if (isShowcaseMode) {
+      await showcaseDelay(320);
+      return { ok: true };
+    }
     return uninstallKrovexStartMenu();
   });
 }

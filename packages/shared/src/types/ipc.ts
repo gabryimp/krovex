@@ -58,6 +58,7 @@ export interface AppInfo {
   platform: string;
   arch: string;
   isPackaged: boolean;
+  showcaseMode?: boolean;
 }
 
 export interface WindowState {

@@ -6,6 +6,7 @@ import { useTelemetryStore } from '@/store/useTelemetryStore';
 
 export function TitleBar() {
   const version = useAppStore((s) => s.appInfo.version);
+  const showcaseMode = useAppStore((s) => s.appInfo.showcaseMode);
   const licenseStatus = useAppStore((s) => s.license.status);
   const boostActive = useAppStore((s) => s.boostActive);
   const latest = useTelemetryStore((s) => s.latest);
@@ -51,6 +52,15 @@ export function TitleBar() {
           <span className="inline-flex items-center gap-1.5 rounded-md border border-kx-success/40 bg-kx-success-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-kx-success shadow-kx-success">
             <Zap className="h-3 w-3 fill-kx-success" />
             Boost Active
+          </span>
+        )}
+
+        {showcaseMode && (
+          <span
+            title="Modalità Showcase attiva: tutte le azioni sono simulate in memoria senza modificare Windows"
+            className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300"
+          >
+            SHOWCASE · DRY-RUN
           </span>
         )}
       </div>
