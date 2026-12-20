@@ -10,6 +10,7 @@ Suite professionale per l'ottimizzazione PC gaming su Windows: motore tweak reve
 
 | Guida | A chi è rivolta | Contenuto |
 | :--- | :--- | :--- |
+| **[Prompt Ripresa Chat & Tutorial](docs/PROMPT_RIPRESA_CHAT.md)** | Riprendere in nuova chat | Prompt pronto da copiare/incollare per continuare senza perdere contesto + tutorial passo passo |
 | **[Stato Progetto & Dove Siamo Rimasti](docs/STATO_PROGETTO.md)** | Riepilogo completo | Tutto ciò che è stato fatto, stato attuale hosting/installer e checklist esatta per il lancio |
 | **[Guida Owner & Ripristino](docs/GUIDA_OWNER.md)** | Sviluppatore / Proprietario | Come ripartire da zero se cambi PC, variabili env (Render/Vercel/Bot), accensione/spegnimento hosting, gestione vendite/licenze, sicurezza pre-lancio |
 | **[Guida Cliente](docs/GUIDA_CLIENTE.md)** | Utenti finali / Clienti | Installazione, verifica SHA-256, riscatto chiave, uso di Tweaks/Boost/HUD/BIOS/Diagnostica, controllo remoto da telefono, ripristino e supporto |
@@ -96,3 +97,16 @@ dotnet test apps/helper.tests/Krovex.Helper.Tests.csproj
 - **Sito Web:** Vercel Hobby (`https://krovex-tau.vercel.app`, Root Directory: `apps/web`)
 - **Download Installer:** GitHub Releases (`Krovex-Setup-0.1.0.exe`)
 - **Ultimo SHA-256 verificato:** `5127A089FE8E360B91243701E83768104841DA5F15DB07D066B2D7A8A089E162`
+
+---
+
+## Prompt Rapido per Riprendere il Progetto in una Nuova Chat
+
+Se hai eliminato la vecchia chat, incolla questo prompt all'inizio di una nuova conversazione (guida completa passo passo in [docs/PROMPT_RIPRESA_CHAT.md](docs/PROMPT_RIPRESA_CHAT.md)):
+
+```text
+Ciao! Continuiamo il progetto Krovex in C:\Users\rosag\.gemini\antigravity\scratch\krovex (repo https://github.com/gabryimp/krovex, branch main).
+Leggi prima README.md, docs/STATO_PROGETTO.md e docs/GUIDA_OWNER.md per il contesto completo.
+Vercel (krovex) e Render (krovex-api) sono attualmente spenti/in pausa per il mese di test locali; per testare Desktop senza login usiamo pnpm.cmd --filter @krovex/desktop dev:bypass. Rispondi in italiano in modo conciso.
+Oggi voglio fare questo: [SCRIVI QUI COSA VUOI FARE]
+```
