@@ -162,9 +162,19 @@ export function CleanerPage() {
 
   useEffect(() => {
     if (tab === 'cleaner' && !scanResult) void handleScan();
-    if (tab === 'startup' && startupItems.length === 0) void loadStartup();
+    if (tab === 'startup') void loadStartup();
     if (tab === 'processes' && processes.length === 0) void loadProcesses();
-  }, [tab, scanResult, startupItems.length, processes.length, handleScan, loadStartup, loadProcesses]);
+  }, [tab, scanResult, processes.length, handleScan, loadStartup, loadProcesses]);
+
+  // Auto-sync startup apps with Windows Task Manager whenever the window regains focus
+  useEffect(() => {
+    if (tab !== 'startup') return;
+    const onFocus = () => {
+      void loadStartup();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [tab, loadStartup]);
 
   const toggleCategory = (id: CleanerCategoryId) => {
     setSelected((prev) => {
@@ -211,7 +221,12 @@ export function CleanerPage() {
     if (!window.krovex) return;
     const updated = await window.krovex.cleaner.toggleStartup(item.id, enabled);
     setStartupItems(updated);
-    toast(`${item.name} ${enabled ? 'enabled' : 'disabled'} at startup`, 'info');
+    const refreshed = updated.find((u) => u.name.toLowerCase() === item.name.toLowerCase() && u.source === item.source);
+    if (refreshed && refreshed.enabled !== enabled) {
+      toast(`Permessi Amministratore richiesti per modificare ${item.name} (${item.source}).`, 'warning');
+      return;
+    }
+    toast(`${item.name} ${enabled ? 'attivato' : 'disattivato'} all'avvio (sincronizzato con Windows)`, 'info');
   };
 
   const handleRepairSystem = async () => {

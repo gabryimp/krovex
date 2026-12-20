@@ -402,13 +402,30 @@ export function runCleaner(req: CleanerRunRequest): CleanerRunResult {
   };
 }
 
-// --- Startup Manager (Reversible HKCU\Run <-> HKCU\Software\Krovex\DisabledRun + Startup Folder + HKLM\Run / WOW6432Node) ---
+// --- Startup Manager (100% synced with Windows Task Manager via StartupApproved + AppModel\SystemAppData) ---
 const HKCU_RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
-const HKCU_DISABLED = 'HKCU\\Software\\Krovex\\DisabledRun';
+const HKCU_DISABLED_LEGACY = 'HKCU\\Software\\Krovex\\DisabledRun';
+const HKCU_APPROVED_RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run';
+const HKCU_APPROVED_FOLDER = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder';
+
 const HKLM_RUN = 'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+const HKLM_APPROVED_RUN = 'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run';
 const HKLM_WOW64_RUN = 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run';
+const HKLM_APPROVED_RUN32 = 'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run32';
+const HKLM_APPROVED_FOLDER = 'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\StartupFolder';
+
+const UWP_STARTUP_ROOT = 'HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData';
+
 const STARTUP_FOLDER = join(
   process.env['APPDATA'] ?? '',
+  'Microsoft',
+  'Windows',
+  'Start Menu',
+  'Programs',
+  'Startup'
+);
+const COMMON_STARTUP_FOLDER = join(
+  process.env['ProgramData'] ?? 'C:\\ProgramData',
   'Microsoft',
   'Windows',
   'Start Menu',
@@ -419,10 +436,10 @@ const DISABLED_EXT = '.krovex_disabled';
 
 function estimateImpact(name: string, cmd: string): 'low' | 'medium' | 'high' {
   const combined = `${name} ${cmd}`.toLowerCase();
-  if (/steam|epic|discord|teams|chrome|edge|adobe|spotify|onedrive|riot/.test(combined)) {
+  if (/steam|epic|discord|teams|chrome|edge|adobe|spotify|onedrive|riot|icue|steelseries|lghub/.test(combined)) {
     return 'high';
   }
-  if (/updater|tray|sync|helper|hub|icue|razer|logi/.test(combined)) {
+  if (/updater|tray|sync|helper|hub|razer|logi|wave|xbox|crossdevice|java/.test(combined)) {
     return 'medium';
   }
   return 'low';
@@ -447,23 +464,84 @@ async function queryRegRun(keyPath: string): Promise<Array<{ name: string; comma
   }
 }
 
-async function listStartupFolderItems(): Promise<StartupItem[]> {
-  if (!STARTUP_FOLDER || !existsSync(STARTUP_FOLDER)) return [];
+/**
+ * Reads Windows Task Manager StartupApproved REG_BINARY state map (case-insensitive).
+ * Byte 0 even (0x02, 0x00, 0x06...) = enabled; Byte 0 odd (0x03, 0x01, 0x07...) = disabled.
+ */
+async function queryStartupApproved(keyPath: string): Promise<Map<string, boolean>> {
+  const map = new Map<string, boolean>();
   try {
-    const entries = readdirSync(STARTUP_FOLDER, { withFileTypes: true });
+    const { stdout } = await execFileAsync('reg.exe', ['query', keyPath], {
+      timeout: 3000,
+      windowsHide: true,
+    });
+    for (const line of stdout.split(/\r?\n/)) {
+      const m = line.match(/^\s{4}(.+?)\s{4}REG_BINARY\s{4}([0-9A-Fa-f]+)\s*$/);
+      if (m?.[1] && m[2] && m[2].length >= 2) {
+        const firstByte = Number.parseInt(m[2].slice(0, 2), 16);
+        if (!Number.isNaN(firstByte)) {
+          map.set(m[1].trim().toLowerCase(), (firstByte & 1) === 0);
+        }
+      }
+    }
+  } catch {
+    // key may not exist yet
+  }
+  return map;
+}
+
+/**
+ * Builds the official 12-byte REG_BINARY hex payload used by Windows Task Manager.
+ * Enabled:  02 00 00 00 00 00 00 00 00 00 00 00
+ * Disabled: 03 00 00 00 <8-byte little-endian Windows FILETIME>
+ */
+function buildStartupApprovedHex(enabled: boolean): string {
+  if (enabled) {
+    return '020000000000000000000000';
+  }
+  const buf = Buffer.alloc(12);
+  buf[0] = 0x03;
+  const filetime = (BigInt(Date.now()) + 11644473600000n) * 10000n;
+  buf.writeBigUInt64LE(filetime, 4);
+  return buf.toString('hex').toUpperCase();
+}
+
+async function setStartupApproved(keyPath: string, name: string, enabled: boolean): Promise<boolean> {
+  try {
+    await execFileAsync(
+      'reg.exe',
+      ['add', keyPath, '/v', name, '/t', 'REG_BINARY', '/d', buildStartupApprovedHex(enabled), '/f'],
+      { timeout: 3000, windowsHide: true }
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function listStartupFolderItems(
+  folderPath: string,
+  idPrefix: 'folder' | 'commonfolder',
+  approvedMap: Map<string, boolean>
+): Promise<StartupItem[]> {
+  if (!folderPath || !existsSync(folderPath)) return [];
+  try {
+    const entries = readdirSync(folderPath, { withFileTypes: true });
     const out: StartupItem[] = [];
     for (const e of entries) {
       if (!e.isFile()) continue;
       if (e.name.toLowerCase() === 'desktop.ini') continue;
-      const isDisabled = e.name.endsWith(DISABLED_EXT);
-      const displayName = isDisabled ? e.name.slice(0, -DISABLED_EXT.length) : e.name;
-      const fullPath = join(STARTUP_FOLDER, e.name);
+      const isLegacyDisabled = e.name.endsWith(DISABLED_EXT);
+      const displayName = isLegacyDisabled ? e.name.slice(0, -DISABLED_EXT.length) : e.name;
+      const fullPath = join(folderPath, e.name);
+      const approved = approvedMap.get(displayName.toLowerCase());
+      const enabled = isLegacyDisabled ? false : approved ?? true;
       out.push({
-        id: `folder:${displayName}`,
+        id: `${idPrefix}:${displayName}`,
         name: displayName,
         command: fullPath,
         source: 'StartupFolder',
-        enabled: !isDisabled,
+        enabled,
         impact: estimateImpact(displayName, fullPath),
         canToggle: true,
       });
@@ -474,16 +552,93 @@ async function listStartupFolderItems(): Promise<StartupItem[]> {
   }
 }
 
+async function listUwpStartupItems(): Promise<StartupItem[]> {
+  try {
+    const ps = [
+      "$root = 'HKCU:\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData';",
+      "$rows = @();",
+      "if (Test-Path $root) {",
+      "  foreach ($pkg in Get-ChildItem $root -ErrorAction SilentlyContinue) {",
+      "    foreach ($task in Get-ChildItem $pkg.PSPath -ErrorAction SilentlyContinue) {",
+      "      $p = Get-ItemProperty $task.PSPath -ErrorAction SilentlyContinue;",
+      "      if ($null -ne $p.State) {",
+      "        $rows += [PSCustomObject]@{ pkg = $pkg.PSChildName; task = $task.PSChildName; state = [int]$p.State };",
+      "      }",
+      "    }",
+      "  }",
+      "}",
+      "$rows | ConvertTo-Json -Compress",
+    ].join(' ');
+    const { stdout } = await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', ps],
+      { timeout: 6000, windowsHide: true }
+    );
+    const trimmed = stdout.trim();
+    if (!trimmed) return [];
+    const parsed = JSON.parse(trimmed) as unknown;
+    const rows = Array.isArray(parsed) ? parsed : [parsed];
+    const items: StartupItem[] = [];
+    for (const r of rows) {
+      if (!r || typeof r !== 'object') continue;
+      const rec = r as Record<string, unknown>;
+      const pkg = String(rec['pkg'] ?? '').trim();
+      const task = String(rec['task'] ?? '').trim();
+      const state = Number(rec['state']);
+      if (!pkg || !task || !Number.isFinite(state)) continue;
+      // Windows StartupTaskState: 0=Disabled, 1=DisabledByUser, 2=Enabled, 3=DisabledByPolicy, 4=EnabledByPolicy
+      const enabled = state === 2 || state === 4;
+      const policyLocked = state === 3 || state === 4;
+      const shortPkg = pkg.split('_')[0] ?? pkg;
+      items.push({
+        id: `uwp:${pkg}|${task}`,
+        name: shortPkg,
+        command: `${pkg} (${task})`,
+        source: 'StoreApp',
+        enabled,
+        impact: estimateImpact(shortPkg, task),
+        canToggle: !policyLocked,
+      });
+    }
+    return items;
+  } catch {
+    return [];
+  }
+}
+
 export async function listStartupItems(): Promise<StartupItem[]> {
   if (process.platform !== 'win32') return [];
 
-  const [hkcuActive, hkcuDisabled, hklmActive, hklmWow64, folderItems] = await Promise.all([
+  const [
+    hkcuActive,
+    hkcuLegacyDisabled,
+    hkcuApprovedRun,
+    hkcuApprovedFolder,
+    hklmActive,
+    hklmApprovedRun,
+    hklmWow64,
+    hklmApprovedRun32,
+    hklmApprovedFolder,
+    uwpItems,
+  ] = await Promise.all([
     queryRegRun(HKCU_RUN),
-    queryRegRun(HKCU_DISABLED),
+    queryRegRun(HKCU_DISABLED_LEGACY),
+    queryStartupApproved(HKCU_APPROVED_RUN),
+    queryStartupApproved(HKCU_APPROVED_FOLDER),
     queryRegRun(HKLM_RUN),
+    queryStartupApproved(HKLM_APPROVED_RUN),
     queryRegRun(HKLM_WOW64_RUN),
-    listStartupFolderItems(),
+    queryStartupApproved(HKLM_APPROVED_RUN32),
+    queryStartupApproved(HKLM_APPROVED_FOLDER),
+    listUwpStartupItems(),
   ]);
+
+  const [userFolderItems, commonFolderItems] = await Promise.all([
+    listStartupFolderItems(STARTUP_FOLDER, 'folder', hkcuApprovedFolder),
+    listStartupFolderItems(COMMON_STARTUP_FOLDER, 'commonfolder', hklmApprovedFolder),
+  ]);
+
+  const hkcuActiveNames = new Set(hkcuActive.map((i) => i.name.toLowerCase()));
 
   const items: StartupItem[] = [
     ...hkcuActive.map((i) => ({
@@ -491,38 +646,42 @@ export async function listStartupItems(): Promise<StartupItem[]> {
       name: i.name,
       command: i.command,
       source: 'HKCU\\Run' as const,
-      enabled: true,
+      enabled: hkcuApprovedRun.get(i.name.toLowerCase()) ?? true,
       impact: estimateImpact(i.name, i.command),
       canToggle: true,
     })),
-    ...hkcuDisabled.map((i) => ({
-      id: `hkcu:${i.name}`,
-      name: i.name,
-      command: i.command,
-      source: 'HKCU\\Run' as const,
-      enabled: false,
-      impact: estimateImpact(i.name, i.command),
-      canToggle: true,
-    })),
+    ...hkcuLegacyDisabled
+      .filter((i) => !hkcuActiveNames.has(i.name.toLowerCase()))
+      .map((i) => ({
+        id: `hkcu-legacy:${i.name}`,
+        name: i.name,
+        command: i.command,
+        source: 'HKCU\\Run' as const,
+        enabled: false,
+        impact: estimateImpact(i.name, i.command),
+        canToggle: true,
+      })),
     ...hklmActive.map((i) => ({
       id: `hklm:${i.name}`,
       name: i.name,
       command: i.command,
       source: 'HKLM\\Run' as const,
-      enabled: true,
+      enabled: hklmApprovedRun.get(i.name.toLowerCase()) ?? true,
       impact: estimateImpact(i.name, i.command),
-      canToggle: false,
+      canToggle: true,
     })),
     ...hklmWow64.map((i) => ({
       id: `wow64:${i.name}`,
       name: i.name,
       command: i.command,
       source: 'HKLM\\Run' as const,
-      enabled: true,
+      enabled: hklmApprovedRun32.get(i.name.toLowerCase()) ?? true,
       impact: estimateImpact(i.name, i.command),
-      canToggle: false,
+      canToggle: true,
     })),
-    ...folderItems,
+    ...userFolderItems,
+    ...commonFolderItems,
+    ...uwpItems,
   ];
 
   return items.sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name));
@@ -534,40 +693,81 @@ export async function toggleStartupItem(itemId: string, enabled: boolean): Promi
     const activePath = join(STARTUP_FOLDER, baseName);
     const disabledPath = `${activePath}${DISABLED_EXT}`;
     try {
-      if (enabled && existsSync(disabledPath)) {
+      // Migrate legacy .krovex_disabled file back to normal filename so Windows Task Manager tracks it
+      if (existsSync(disabledPath)) {
         renameSync(disabledPath, activePath);
-      } else if (!enabled && existsSync(activePath)) {
-        renameSync(activePath, disabledPath);
       }
     } catch {
-      // ignore permission/rename errors
+      // ignore rename errors
+    }
+    await setStartupApproved(HKCU_APPROVED_FOLDER, baseName, enabled);
+    return listStartupItems();
+  }
+
+  if (itemId.startsWith('commonfolder:')) {
+    const baseName = itemId.slice('commonfolder:'.length);
+    await setStartupApproved(HKLM_APPROVED_FOLDER, baseName, enabled);
+    return listStartupItems();
+  }
+
+  if (itemId.startsWith('hkcu-legacy:')) {
+    // Migrate legacy Krovex DisabledRun item back to HKCU\Run and sync via StartupApproved
+    const name = itemId.slice('hkcu-legacy:'.length);
+    const entries = await queryRegRun(HKCU_DISABLED_LEGACY);
+    const target = entries.find((e) => e.name === name);
+    if (target) {
+      await execFileAsync(
+        'reg.exe',
+        ['add', HKCU_RUN, '/v', target.name, '/t', 'REG_SZ', '/d', target.command, '/f'],
+        { timeout: 3000, windowsHide: true }
+      );
+      await execFileAsync('reg.exe', ['delete', HKCU_DISABLED_LEGACY, '/v', target.name, '/f'], {
+        timeout: 3000,
+        windowsHide: true,
+      }).catch(() => undefined);
+      await setStartupApproved(HKCU_APPROVED_RUN, target.name, enabled);
     }
     return listStartupItems();
   }
 
-  if (!itemId.startsWith('hkcu:')) {
+  if (itemId.startsWith('hkcu:')) {
+    const name = itemId.slice('hkcu:'.length);
+    await setStartupApproved(HKCU_APPROVED_RUN, name, enabled);
     return listStartupItems();
   }
 
-  const name = itemId.slice('hkcu:'.length);
-  const fromKey = enabled ? HKCU_DISABLED : HKCU_RUN;
-  const toKey = enabled ? HKCU_RUN : HKCU_DISABLED;
-
-  const entries = await queryRegRun(fromKey);
-  const target = entries.find((e) => e.name === name);
-  if (!target) {
+  if (itemId.startsWith('hklm:')) {
+    const name = itemId.slice('hklm:'.length);
+    await setStartupApproved(HKLM_APPROVED_RUN, name, enabled);
     return listStartupItems();
   }
 
-  await execFileAsync(
-    'reg.exe',
-    ['add', toKey, '/v', target.name, '/t', 'REG_SZ', '/d', target.command, '/f'],
-    { timeout: 3000, windowsHide: true }
-  );
-  await execFileAsync('reg.exe', ['delete', fromKey, '/v', target.name, '/f'], {
-    timeout: 3000,
-    windowsHide: true,
-  });
+  if (itemId.startsWith('wow64:')) {
+    const name = itemId.slice('wow64:'.length);
+    await setStartupApproved(HKLM_APPROVED_RUN32, name, enabled);
+    return listStartupItems();
+  }
+
+  if (itemId.startsWith('uwp:')) {
+    const raw = itemId.slice('uwp:'.length);
+    const sep = raw.indexOf('|');
+    if (sep > 0) {
+      const pkg = raw.slice(0, sep);
+      const task = raw.slice(sep + 1);
+      const keyPath = `${UWP_STARTUP_ROOT}\\${pkg}\\${task}`;
+      const nextState = enabled ? '2' : '1';
+      try {
+        await execFileAsync(
+          'reg.exe',
+          ['add', keyPath, '/v', 'State', '/t', 'REG_DWORD', '/d', nextState, '/f'],
+          { timeout: 3000, windowsHide: true }
+        );
+      } catch {
+        // ignore permission errors
+      }
+    }
+    return listStartupItems();
+  }
 
   return listStartupItems();
 }

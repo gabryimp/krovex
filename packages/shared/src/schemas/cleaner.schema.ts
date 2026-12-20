@@ -53,7 +53,7 @@ export interface StartupItem {
   id: string;
   name: string;
   command: string;
-  source: 'HKCU\\Run' | 'HKLM\\Run' | 'StartupFolder';
+  source: 'HKCU\\Run' | 'HKLM\\Run' | 'StartupFolder' | 'StoreApp';
   enabled: boolean;
   impact: 'low' | 'medium' | 'high';
   canToggle: boolean;
