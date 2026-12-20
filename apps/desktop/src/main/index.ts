@@ -42,6 +42,8 @@ import {
 } from './networkService';
 import {
   cleanRamStandby,
+  killActiveProcess,
+  listActiveProcesses,
   listStartupItems,
   removeGhostDevices,
   runCleaner,
@@ -855,6 +857,17 @@ function registerIpcHandlers(): void {
   ipcMain.handle('cleaner:clean-ram', () => {
     assertAuthorized();
     return cleanRamStandby();
+  });
+  ipcMain.handle('cleaner:list-processes', () => {
+    assertAuthorized();
+    return listActiveProcesses();
+  });
+  ipcMain.handle('cleaner:kill-process', (_event, pid: unknown) => {
+    assertAuthorized();
+    if (typeof pid !== 'number' || !Number.isInteger(pid)) {
+      return { ok: false, error: 'Invalid PID' };
+    }
+    return killActiveProcess(pid);
   });
 
   // Hardware Tuning: GPU OC, Fan Curve & Interrupt / MSI Policy

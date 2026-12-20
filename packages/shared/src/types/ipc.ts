@@ -31,6 +31,7 @@ import type {
   TracerouteHop,
 } from '../schemas/network.schema.js';
 import type {
+  ActiveProcessEntry,
   CleanerRunRequest,
   CleanerRunResult,
   CleanerScanResult,
@@ -202,6 +203,8 @@ export interface KrovexBridge {
     scanGhostDevices: () => Promise<GhostDevicesScanResult>;
     removeGhostDevices: () => Promise<GhostDevicesRemoveResult>;
     cleanRamStandby: () => Promise<RamCleanResult>;
+    listProcesses: () => Promise<ActiveProcessEntry[]>;
+    killProcess: (pid: number) => Promise<{ ok: boolean; error?: string }>;
   };
   tuning: {
     getGpuInfo: () => Promise<GpuTuningInfo>;

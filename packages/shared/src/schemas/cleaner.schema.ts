@@ -86,3 +86,10 @@ export interface RamCleanResult {
   trimmedProcesses: number;
   error?: string;
 }
+
+export interface ActiveProcessEntry {
+  pid: number;
+  name: string;
+  ramMb: number;
+  protected: boolean;
+}

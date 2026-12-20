@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Cpu, RefreshCw, ShieldCheck, Trash2, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type {
+  ActiveProcessEntry,
   CleanerCategoryId,
   CleanerRunResult,
   CleanerScanResult,
@@ -19,7 +20,7 @@ import {
   toast,
 } from '@/components/ui';
 
-type CleanerTab = 'cleaner' | 'startup';
+type CleanerTab = 'cleaner' | 'startup' | 'processes';
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B';
@@ -43,6 +44,11 @@ export function CleanerPage() {
   const [startupItems, setStartupItems] = useState<StartupItem[]>([]);
   const [startupFilter, setStartupFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [loadingStartup, setLoadingStartup] = useState(false);
+
+  const [processes, setProcesses] = useState<ActiveProcessEntry[]>([]);
+  const [processSearch, setProcessSearch] = useState('');
+  const [loadingProcesses, setLoadingProcesses] = useState(false);
+  const [killingPid, setKillingPid] = useState<number | null>(null);
   const [repairing, setRepairing] = useState(false);
 
   const [ghostScan, setGhostScan] = useState<GhostDevicesScanResult | null>(null);
@@ -127,10 +133,38 @@ export function CleanerPage() {
     }
   }, []);
 
+  const loadProcesses = useCallback(async () => {
+    if (!window.krovex) return;
+    setLoadingProcesses(true);
+    try {
+      const list = await window.krovex.cleaner.listProcesses();
+      setProcesses(list);
+    } finally {
+      setLoadingProcesses(false);
+    }
+  }, []);
+
+  const handleKillProcess = async (proc: ActiveProcessEntry) => {
+    if (!window.krovex || proc.protected) return;
+    setKillingPid(proc.pid);
+    try {
+      const res = await window.krovex.cleaner.killProcess(proc.pid);
+      if (res.ok) {
+        setProcesses((prev) => prev.filter((p) => p.pid !== proc.pid));
+        toast(`Closed ${proc.name} (PID ${proc.pid})`, 'info');
+      } else {
+        toast(res.error ?? `Failed to close ${proc.name}`, 'danger');
+      }
+    } finally {
+      setKillingPid(null);
+    }
+  };
+
   useEffect(() => {
     if (tab === 'cleaner' && !scanResult) void handleScan();
     if (tab === 'startup' && startupItems.length === 0) void loadStartup();
-  }, [tab, scanResult, startupItems.length, handleScan, loadStartup]);
+    if (tab === 'processes' && processes.length === 0) void loadProcesses();
+  }, [tab, scanResult, startupItems.length, processes.length, handleScan, loadStartup, loadProcesses]);
 
   const toggleCategory = (id: CleanerCategoryId) => {
     setSelected((prev) => {
@@ -222,6 +256,7 @@ export function CleanerPage() {
             options={[
               { value: 'cleaner', label: t('ui.cleaner.systemCleanerTab') },
               { value: 'startup', label: t('ui.cleaner.startupManagerTab') },
+              { value: 'processes', label: 'Processi Attivi' },
             ]}
           />
         </div>
@@ -483,6 +518,71 @@ export function CleanerPage() {
             </div>
           </Card>
         </StaggerItem>
+        );
+      })()}
+
+      {tab === 'processes' && (() => {
+        const q = processSearch.trim().toLowerCase();
+        const filtered = processes.filter((p) =>
+          !q ? true : p.name.toLowerCase().includes(q) || String(p.pid).includes(q)
+        );
+        const totalRamMb = processes.reduce((acc, p) => acc + p.ramMb, 0);
+        return (
+          <StaggerItem className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  value={processSearch}
+                  onChange={(e) => setProcessSearch(e.target.value)}
+                  placeholder="Cerca app o PID..."
+                  className="h-8 w-56 rounded-kx border border-kx-border bg-kx-bg px-3 text-xs text-kx-text focus:border-kx-accent focus:outline-none"
+                />
+                <Badge variant="neutral">{processes.length} processi</Badge>
+                <Badge variant="accent">{(totalRamMb / 1024).toFixed(2)} GB RAM</Badge>
+              </div>
+              <Button size="sm" variant="secondary" loading={loadingProcesses} onClick={() => void loadProcesses()}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                {t('ui.common.refresh')}
+              </Button>
+            </div>
+
+            <Card padding="none" className="overflow-hidden">
+              <div className="max-h-[460px] divide-y divide-kx-border/60 overflow-y-auto">
+                {filtered.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-kx-muted">
+                    {loadingProcesses ? 'Scansione processi...' : 'Nessun processo trovato.'}
+                  </div>
+                ) : (
+                  filtered.map((proc) => (
+                    <div
+                      key={proc.pid}
+                      className="flex items-center justify-between gap-4 px-5 py-2.5 transition-colors hover:bg-kx-surface-hover/50"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <span className="truncate text-xs font-medium text-kx-text">{proc.name}</span>
+                        <span className="font-mono text-[10px] text-kx-muted">PID {proc.pid}</span>
+                        {proc.protected && <Badge variant="neutral">Sistema</Badge>}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-3">
+                        <span className="w-20 text-right font-mono text-xs text-kx-text">
+                          {proc.ramMb.toFixed(1)} MB
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          disabled={proc.protected || killingPid === proc.pid}
+                          loading={killingPid === proc.pid}
+                          onClick={() => void handleKillProcess(proc)}
+                        >
+                          Termina
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </Card>
+          </StaggerItem>
         );
       })()}
     </StaggerContainer>

@@ -4,6 +4,7 @@ import os from 'os';
 import { join, normalize, resolve } from 'path';
 import { promisify } from 'util';
 import type {
+  ActiveProcessEntry,
   CleanerCategoryId,
   CleanerRunRequest,
   CleanerRunResult,
@@ -569,6 +570,85 @@ export async function toggleStartupItem(itemId: string, enabled: boolean): Promi
   });
 
   return listStartupItems();
+}
+
+const PROTECTED_PROCESSES = new Set([
+  'system',
+  'system idle process',
+  'idle',
+  'registry',
+  'smss.exe',
+  'csrss.exe',
+  'wininit.exe',
+  'services.exe',
+  'lsass.exe',
+  'svchost.exe',
+  'winlogon.exe',
+  'fontdrvhost.exe',
+  'dwm.exe',
+  'explorer.exe',
+  'sihost.exe',
+  'taskhostw.exe',
+  'ctfmon.exe',
+  'msmpeng.exe',
+  'securityhealthservice.exe',
+  'krovex.exe',
+  'krovex.helper.exe',
+]);
+
+export async function listActiveProcesses(): Promise<ActiveProcessEntry[]> {
+  if (process.platform !== 'win32') return [];
+  try {
+    const { stdout } = await execFileAsync('tasklist.exe', ['/FO', 'CSV', '/NH'], {
+      timeout: 5000,
+      maxBuffer: 4 * 1024 * 1024,
+      windowsHide: true,
+    });
+    const list: ActiveProcessEntry[] = [];
+    for (const rawLine of stdout.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line.startsWith('"')) continue;
+      // CSV fields: "Image Name","PID","Session Name","Session#","Mem Usage"
+      const parts = line.split('","').map((p) => p.replace(/^"|"$/g, ''));
+      const name = (parts[0] ?? '').trim();
+      const pid = Number.parseInt(parts[1] ?? '', 10);
+      const memRaw = (parts[4] ?? '').replace(/[^\d]/g, '');
+      const ramKb = Number.parseInt(memRaw, 10) || 0;
+      if (!name || !Number.isFinite(pid) || pid <= 0) continue;
+      list.push({
+        pid,
+        name,
+        ramMb: Math.round((ramKb / 1024) * 10) / 10,
+        protected: PROTECTED_PROCESSES.has(name.toLowerCase()),
+      });
+    }
+    return list.sort((a, b) => b.ramMb - a.ramMb);
+  } catch {
+    return [];
+  }
+}
+
+export async function killActiveProcess(pid: number): Promise<{ ok: boolean; error?: string }> {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Supported on Windows only.' };
+  }
+  if (!Number.isInteger(pid) || pid <= 4) {
+    return { ok: false, error: 'Invalid PID.' };
+  }
+  const procs = await listActiveProcesses();
+  const target = procs.find((p) => p.pid === pid);
+  if (target?.protected) {
+    return { ok: false, error: `Protected system process (${target.name}) cannot be terminated.` };
+  }
+  try {
+    await execFileAsync('taskkill.exe', ['/PID', String(pid), '/F'], {
+      timeout: 4000,
+      windowsHide: true,
+    });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Failed to terminate process.' };
+  }
 }
 
 /**

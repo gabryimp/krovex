@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
+  ActiveProcessEntry,
   AppInfo,
   AppSettings,
   AuditLogEntry,
@@ -218,6 +219,10 @@ const bridge: KrovexBridge = {
       ipcRenderer.invoke('cleaner:ghosts-remove'),
     cleanRamStandby: (): Promise<RamCleanResult> =>
       ipcRenderer.invoke('cleaner:clean-ram'),
+    listProcesses: (): Promise<ActiveProcessEntry[]> =>
+      ipcRenderer.invoke('cleaner:list-processes'),
+    killProcess: (pid: number): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('cleaner:kill-process', pid),
   },
   tuning: {
     getGpuInfo: (): Promise<GpuTuningInfo> => ipcRenderer.invoke('tuning:gpu-info'),
