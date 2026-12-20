@@ -12,6 +12,7 @@ import {
   Microchip,
   Monitor,
   Network,
+  PackageX,
   Printer,
   RefreshCw,
   RotateCcw,
@@ -21,6 +22,7 @@ import {
 import { Badge, Button, Card, toast } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { BiosPage } from '@/pages/BiosPage';
+import { DebloatPanel } from '@/components/guide/DebloatPanel';
 
 type SystemToolId =
   | 'device_manager'
@@ -196,7 +198,7 @@ const QUICK_TOOLS: Array<{ id: SystemToolId; label: string; icon: typeof Wrench 
 ];
 
 export function GuidePage() {
-  const [activeTab, setActiveTab] = useState<'maintenance' | 'bios'>('maintenance');
+  const [activeTab, setActiveTab] = useState<'maintenance' | 'bios' | 'debloat'>('maintenance');
   const [checked, setChecked] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') as Record<string, boolean>;
@@ -311,11 +313,26 @@ export function GuidePage() {
             <Microchip className="h-3.5 w-3.5" />
             Guida BIOS / UEFI
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('debloat')}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-kx px-3.5 py-1.5 text-xs font-semibold transition-colors',
+              activeTab === 'debloat'
+                ? 'bg-kx-accent text-white shadow-sm'
+                : 'text-kx-muted hover:bg-kx-surface-hover hover:text-kx-text'
+            )}
+          >
+            <PackageX className="h-3.5 w-3.5" />
+            Debloat &amp; Servizi
+          </button>
         </div>
       </div>
 
       {activeTab === 'bios' ? (
         <BiosPage />
+      ) : activeTab === 'debloat' ? (
+        <DebloatPanel />
       ) : (
         <>
       {/* Header */}

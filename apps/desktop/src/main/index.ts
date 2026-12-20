@@ -62,6 +62,7 @@ import {
   type SystemToolId,
 } from './biosService';
 import { runHardwareDiagnostics } from './diagnosticsService';
+import { removeBloatApp, scanDebloatStatus, setDebloatServiceState } from './debloatService';
 
 function writeCrashLog(kind: string, err: unknown): void {
   try {
@@ -944,6 +945,23 @@ function registerIpcHandlers(): void {
   });
   ipcMain.handle('bios:restart-spooler', () => restartPrintSpooler());
   ipcMain.handle('bios:run-diagnostics', () => runHardwareDiagnostics());
+
+  // Windows Debloat & Safe Services Manager
+  ipcMain.handle('debloat:scan', () => scanDebloatStatus());
+  ipcMain.handle('debloat:remove-app', (_event, appId: unknown) => {
+    assertAuthorized();
+    if (typeof appId !== 'string' || !appId.trim()) {
+      return { ok: false, error: 'ID applicazione non valido.' };
+    }
+    return removeBloatApp(appId.trim());
+  });
+  ipcMain.handle('debloat:set-service', (_event, serviceGroupId: unknown, disable: unknown) => {
+    assertAuthorized();
+    if (typeof serviceGroupId !== 'string' || typeof disable !== 'boolean') {
+      return { ok: false, error: 'Parametri servizio non validi.' };
+    }
+    return setDebloatServiceState(serviceGroupId.trim(), disable);
+  });
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();

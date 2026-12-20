@@ -266,6 +266,13 @@ const bridge: KrovexBridge = {
       ipcRenderer.invoke('bios:restart-spooler'),
     runDiagnostics: () => ipcRenderer.invoke('bios:run-diagnostics'),
   },
+  debloat: {
+    scan: () => ipcRenderer.invoke('debloat:scan'),
+    removeApp: (appId: string): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('debloat:remove-app', appId),
+    setService: (serviceGroupId: string, disable: boolean): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('debloat:set-service', serviceGroupId, disable),
+  },
 };
 
 contextBridge.exposeInMainWorld('krovex', bridge);

@@ -252,4 +252,26 @@ export interface KrovexBridge {
       error?: string;
     }>;
   };
+  debloat: {
+    scan: () => Promise<{
+      apps: Array<{
+        id: string;
+        name: string;
+        recommendation: 'Rimuovi' | 'Facoltativo';
+        installed: boolean;
+      }>;
+      services: Array<{
+        id: string;
+        name: string;
+        advice: string;
+        serviceNames: string[];
+        state: 'disabled' | 'active' | 'missing';
+        startType: string;
+      }>;
+      scannedAt: string;
+      error?: string;
+    }>;
+    removeApp: (appId: string) => Promise<{ ok: boolean; error?: string }>;
+    setService: (serviceGroupId: string, disable: boolean) => Promise<{ ok: boolean; error?: string }>;
+  };
 }
