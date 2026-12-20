@@ -10,6 +10,7 @@ Suite professionale per l'ottimizzazione PC gaming su Windows: motore tweak reve
 
 | Guida | A chi è rivolta | Contenuto |
 | :--- | :--- | :--- |
+| **[Stato Progetto & Dove Siamo Rimasti](docs/STATO_PROGETTO.md)** | Riepilogo completo | Tutto ciò che è stato fatto, stato attuale hosting/installer e checklist esatta per il lancio |
 | **[Guida Owner & Ripristino](docs/GUIDA_OWNER.md)** | Sviluppatore / Proprietario | Come ripartire da zero se cambi PC, variabili env (Render/Vercel/Bot), accensione/spegnimento hosting, gestione vendite/licenze, sicurezza pre-lancio |
 | **[Guida Cliente](docs/GUIDA_CLIENTE.md)** | Utenti finali / Clienti | Installazione, verifica SHA-256, riscatto chiave, uso di Tweaks/Boost/HUD/BIOS/Diagnostica, controllo remoto da telefono, ripristino e supporto |
 | **[Guida Deploy](docs/DEPLOY_LAUNCH.md)** | Infrastruttura | Configurazione hosting gratuito (Neon + Render + Vercel) |
