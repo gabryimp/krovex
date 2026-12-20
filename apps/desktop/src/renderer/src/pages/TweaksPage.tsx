@@ -38,6 +38,7 @@ import {
   type BuiltinPresetKind,
 } from '@/data/builtinPresets';
 import { trackDesktopEvent } from '@/lib/analytics';
+import { DebloatPanel } from '@/components/guide/DebloatPanel';
 import {
   Badge,
   Button,
@@ -77,7 +78,7 @@ export function TweaksPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [elevating, setElevating] = useState(false);
 
-  const [viewMode, setViewMode] = useState<'presets' | 'tweaks'>('presets');
+  const [viewMode, setViewMode] = useState<'presets' | 'tweaks' | 'debloat'>('presets');
   const [presetFilter, setPresetFilter] = useState<'all' | BuiltinPresetKind>('all');
   const [selectedPresetIds, setSelectedPresetIds] = useState<string[]>([]);
   const [combinedReviewOpen, setCombinedReviewOpen] = useState(false);
@@ -546,7 +547,8 @@ export function TweaksPage() {
             onChange={setViewMode}
             options={[
               { value: 'presets', label: `${t('ui.tweaks.presetsTab')} (${BUILTIN_PRESETS.length})` },
-              { value: 'tweaks', label: `${t('ui.tweaks.allTweaksTab')} (${tweaks.length || 43})` },
+              { value: 'tweaks', label: `${t('ui.tweaks.allTweaksTab')} (${tweaks.length || 100})` },
+              { value: 'debloat', label: 'Debloat & Servizi' },
             ]}
           />
 
@@ -560,7 +562,7 @@ export function TweaksPage() {
                 { value: 'gpu', label: `${t('ui.tweaks.gpuFilter')} (3)` },
               ]}
             />
-          ) : (
+          ) : viewMode === 'tweaks' ? (
             <>
               <Tabs
                 value={category}
@@ -583,7 +585,7 @@ export function TweaksPage() {
                 ]}
               />
             </>
-          )}
+          ) : null}
         </div>
 
         {viewMode === 'tweaks' && (
@@ -600,7 +602,9 @@ export function TweaksPage() {
         )}
       </StaggerItem>
 
-      {viewMode === 'presets' ? (
+      {viewMode === 'debloat' ? (
+        <DebloatPanel />
+      ) : viewMode === 'presets' ? (
         <div className="space-y-4">
           {/* Combined Multi-Game + GPU Summary Bar */}
           <Card

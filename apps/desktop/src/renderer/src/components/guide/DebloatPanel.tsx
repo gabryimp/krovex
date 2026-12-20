@@ -118,8 +118,60 @@ export function DebloatPanel() {
     }
   };
 
+  const handleDisableRecommendedServices = async () => {
+    const targets = services.filter((s) => s.state === 'active' && s.advice === 'Disabilita');
+    if (targets.length === 0) {
+      toast('Tutti i servizi consigliati risultano già disabilitati.', 'info');
+      return;
+    }
+    setBusyId('__bulk_svcs__');
+    try {
+      let okCount = 0;
+      for (const svc of targets) {
+        const res = await window.krovex.debloat.setService(svc.id, true);
+        if (res.ok) okCount += 1;
+      }
+      toast(`Disabilitati ${okCount}/${targets.length} servizi Windows consigliati.`, 'success');
+      await scan();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleApplyAllRecommended = async () => {
+    const appTargets = apps.filter((a) => a.installed && a.recommendation === 'Rimuovi');
+    const svcTargets = services.filter((s) => s.state === 'active' && s.advice === 'Disabilita');
+    if (appTargets.length === 0 && svcTargets.length === 0) {
+      toast('Tutto il debloat consigliato è già stato applicato!', 'info');
+      return;
+    }
+    setBusyId('__bulk_all__');
+    try {
+      let removedApps = 0;
+      for (const app of appTargets) {
+        const res = await window.krovex.debloat.removeApp(app.id);
+        if (res.ok) removedApps += 1;
+      }
+      let disabledSvcs = 0;
+      for (const svc of svcTargets) {
+        const res = await window.krovex.debloat.setService(svc.id, true);
+        if (res.ok) disabledSvcs += 1;
+      }
+      toast(
+        `Completato: ${removedApps} app rimosse e ${disabledSvcs} servizi disabilitati.`,
+        'success'
+      );
+      await scan();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const installedRecommendedCount = apps.filter(
     (a) => a.installed && a.recommendation === 'Rimuovi'
+  ).length;
+  const activeRecommendedServicesCount = services.filter(
+    (s) => s.state === 'active' && s.advice === 'Disabilita'
   ).length;
 
   return (
@@ -146,13 +198,35 @@ export function DebloatPanel() {
             Riscansiona
           </Button>
           <Button
-            variant="primary"
+            variant="secondary"
             size="sm"
             disabled={loading || busyId !== null || installedRecommendedCount === 0}
             onClick={() => void handleRemoveRecommendedApps()}
           >
             <Trash2 className="h-3.5 w-3.5" />
-            Rimuovi consigliate ({installedRecommendedCount})
+            Rimuovi app ({installedRecommendedCount})
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={loading || busyId !== null || activeRecommendedServicesCount === 0}
+            onClick={() => void handleDisableRecommendedServices()}
+          >
+            <ServerCog className="h-3.5 w-3.5" />
+            Disabilita servizi ({activeRecommendedServicesCount})
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={
+              loading ||
+              busyId !== null ||
+              (installedRecommendedCount === 0 && activeRecommendedServicesCount === 0)
+            }
+            onClick={() => void handleApplyAllRecommended()}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Applica tutto consigliato ({installedRecommendedCount + activeRecommendedServicesCount})
           </Button>
         </div>
       </div>
