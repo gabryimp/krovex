@@ -10,9 +10,12 @@ import '@fontsource/jetbrains-mono/600.css';
 import './i18n';
 import './styles/globals.css';
 import { App } from './App';
+import { AppErrorBoundary } from './components/AppErrorBoundary';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
   </StrictMode>
 );

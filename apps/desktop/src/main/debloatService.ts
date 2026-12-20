@@ -702,27 +702,40 @@ export async function uninstallKrovexStartMenu(): Promise<{
   if (process.platform !== 'win32') {
     return { ok: false, error: 'Disponibile solo su Windows.' };
   }
+  const uninstallPs = `
+$ErrorActionPreference = 'Stop'
+Stop-Process -Name 'StartMenu' -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 300
+
+$paths = @(
+  'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*',
+  'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'
+)
+$entry = Get-ItemProperty $paths -ErrorAction SilentlyContinue |
+  Where-Object { $_.DisplayName -like 'Open-Shell*' } |
+  Select-Object -First 1
+
+if ($null -ne $entry) {
+  $guid = if ($entry.PSChildName -match '^\\{[0-9A-Fa-f-]+\\}$') { $entry.PSChildName } else { $null }
+  if ($guid) {
+    $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList "/x $guid /qn /norestart" -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+    if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010 -and $p.ExitCode -ne 1605) {
+      throw "Disinstallazione MSI uscita con codice $($p.ExitCode)"
+    }
+  }
+}
+
+Remove-Item -Path 'HKCU:\\Software\\OpenShell' -Recurse -Force -ErrorAction SilentlyContinue
+$sprite = Join-Path $env:LOCALAPPDATA 'Krovex\\krovex-start-button.png'
+Remove-Item -Path $sprite -Force -ErrorAction SilentlyContinue
+`.trim();
+
   try {
-    await execFileAsync('taskkill.exe', ['/f', '/im', 'StartMenu.exe'], {
-      timeout: 5000,
-      windowsHide: true,
-    }).catch(() => {});
-    await execFileAsync(
-      'winget.exe',
-      ['uninstall', '--id', 'Open-Shell.Open-Shell-Menu', '--exact', '--silent'],
-      { timeout: 120000, windowsHide: true }
-    ).catch(() => {});
     await execFileAsync(
       'powershell.exe',
-      [
-        '-NoProfile',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-Command',
-        "Remove-Item -Path 'HKCU:\\Software\\OpenShell' -Recurse -Force -ErrorAction SilentlyContinue",
-      ],
-      { timeout: 10000, windowsHide: true }
-    ).catch(() => {});
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', uninstallPs],
+      { timeout: 120000, windowsHide: true }
+    );
     return {
       ok: true,
       message: 'Menu Start originale di Windows ripristinato!',
