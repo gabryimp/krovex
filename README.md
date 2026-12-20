@@ -136,7 +136,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sign-local.ps1 -Si
 - **API Backend:** Render.com Docker (`https://krovex-api.onrender.com`)
 - **Sito Web:** Vercel Hobby (`https://krovex-tau.vercel.app`, Root Directory: `apps/web`)
 - **Installer:** `apps/desktop/dist-installer/Krovex-Setup-0.1.0.exe` (firmato localmente `CN=Krovex Di Gabriele Impalà`)
-- **Ultimo SHA-256 verificato:** `C95E453E2F6765A7DF3723EE322C73C151CFB817BFB73EDD8498BFE84F2A5778`
+- **Ultimo SHA-256 verificato:** `560A0682494733E9C859536DAD86C8C5FC94513802AAED48889B40B624918647`
 
 ---
 

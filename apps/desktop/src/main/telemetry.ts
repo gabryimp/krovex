@@ -1,4 +1,4 @@
-﻿import { execFile } from 'child_process';
+﻿import { execFile, spawn, type ChildProcess } from 'child_process';
 import { promisify } from 'util';
 import os from 'os';
 import si, { type Systeminformation } from 'systeminformation';
@@ -49,6 +49,16 @@ export class TelemetryService {
   private processCountCache = 0;
   private powerPlanCache = 'Unknown';
   private cpuBaseSpeedGhz = 0;
+
+  // Persistent native Windows PDH reader matching Task Manager (% Processor Utility, live Turbo GHz, process count)
+  private pdhProc: ChildProcess | null = null;
+  private pdhStdoutBuf = '';
+  private winTaskMgrCache: {
+    cpuUtilPct: number | null;
+    liveGhz: number | null;
+    processes: number | null;
+    updatedAt: number;
+  } = { cpuUtilPct: null, liveGhz: null, processes: null, updatedAt: 0 };
 
   private onSampleCallback: ((sample: TelemetrySample) => void) | null = null;
 
@@ -128,10 +138,11 @@ export class TelemetryService {
   start(): void {
     if (this.isPolling) return;
     this.isPolling = true;
+    this.startWindowsPdhSampler();
     void this.tick();
     this.timer = setInterval(() => {
       void this.tick();
-    }, 2500);
+    }, 1500);
   }
 
   stop(): void {
@@ -139,6 +150,109 @@ export class TelemetryService {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
+    }
+    if (this.pdhProc) {
+      try {
+        this.pdhProc.kill();
+      } catch {
+        // ignore
+      }
+      this.pdhProc = null;
+    }
+  }
+
+  private startWindowsPdhSampler(): void {
+    if (process.platform !== 'win32' || this.pdhProc) return;
+    const ps = `
+$code = @"
+using System;
+using System.Runtime.InteropServices;
+public class KxPdh {
+  [DllImport("pdh.dll")] public static extern uint PdhOpenQuery(IntPtr ds, IntPtr ud, out IntPtr q);
+  [DllImport("pdh.dll", CharSet=CharSet.Unicode)] public static extern uint PdhAddEnglishCounterW(IntPtr q, string path, IntPtr ud, out IntPtr c);
+  [DllImport("pdh.dll")] public static extern uint PdhCollectQueryData(IntPtr q);
+  [DllImport("pdh.dll")] public static extern uint PdhGetFormattedCounterValue(IntPtr c, uint fmt, out uint type, out PDH_FMT_COUNTERVALUE val);
+  [StructLayout(LayoutKind.Explicit)]
+  public struct PDH_FMT_COUNTERVALUE {
+    [FieldOffset(0)] public uint CStatus;
+    [FieldOffset(8)] public double doubleValue;
+  }
+}
+"@
+Add-Type -TypeDefinition $code
+$q = [IntPtr]::Zero; $cUtil = [IntPtr]::Zero; $cPerf = [IntPtr]::Zero
+[KxPdh]::PdhOpenQuery([IntPtr]::Zero, [IntPtr]::Zero, [ref]$q) | Out-Null
+[KxPdh]::PdhAddEnglishCounterW($q, '\\Processor Information(_Total)\\% Processor Utility', [IntPtr]::Zero, [ref]$cUtil) | Out-Null
+[KxPdh]::PdhAddEnglishCounterW($q, '\\Processor Information(_Total)\\% Processor Performance', [IntPtr]::Zero, [ref]$cPerf) | Out-Null
+$baseMhz = (Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty MaxClockSpeed)
+if (-not $baseMhz -or $baseMhz -le 0) { $baseMhz = 3000 }
+[KxPdh]::PdhCollectQueryData($q) | Out-Null
+while ($true) {
+  Start-Sleep -Milliseconds 1500
+  [KxPdh]::PdhCollectQueryData($q) | Out-Null
+  $t = 0
+  $vU = New-Object KxPdh+PDH_FMT_COUNTERVALUE
+  $vP = New-Object KxPdh+PDH_FMT_COUNTERVALUE
+  [KxPdh]::PdhGetFormattedCounterValue($cUtil, 0x00000200, [ref]$t, [ref]$vU) | Out-Null
+  [KxPdh]::PdhGetFormattedCounterValue($cPerf, 0x00000200, [ref]$t, [ref]$vP) | Out-Null
+  $cpuPct = [math]::Min(100, [math]::Max(0, [math]::Round($vU.doubleValue)))
+  $liveGhz = [math]::Round(($baseMhz / 1000.0) * ($vP.doubleValue / 100.0), 2)
+  $procs = (Get-Process -ErrorAction SilentlyContinue).Count
+  $json = ([PSCustomObject]@{ cpuUtilPct = $cpuPct; liveGhz = $liveGhz; processes = $procs } | ConvertTo-Json -Compress)
+  [Console]::Out.WriteLine($json)
+}
+`.trim();
+
+    try {
+      const proc = spawn(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', ps],
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+      );
+      this.pdhProc = proc;
+      proc.stdout?.on('data', (chunk: Buffer) => {
+        this.pdhStdoutBuf += chunk.toString('utf-8');
+        const lines = this.pdhStdoutBuf.split(/\r?\n/);
+        this.pdhStdoutBuf = lines.pop() ?? '';
+        for (const raw of lines) {
+          const line = raw.trim();
+          if (!line.startsWith('{')) continue;
+          try {
+            const parsed = JSON.parse(line) as {
+              cpuUtilPct?: number;
+              liveGhz?: number;
+              processes?: number;
+            };
+            this.winTaskMgrCache = {
+              cpuUtilPct:
+                typeof parsed.cpuUtilPct === 'number' && Number.isFinite(parsed.cpuUtilPct)
+                  ? Math.max(0, Math.min(100, Math.round(parsed.cpuUtilPct)))
+                  : null,
+              liveGhz:
+                typeof parsed.liveGhz === 'number' && Number.isFinite(parsed.liveGhz) && parsed.liveGhz > 0
+                  ? Number(parsed.liveGhz.toFixed(2))
+                  : null,
+              processes:
+                typeof parsed.processes === 'number' && Number.isFinite(parsed.processes) && parsed.processes > 0
+                  ? Math.round(parsed.processes)
+                  : null,
+              updatedAt: Date.now(),
+            };
+            if (this.winTaskMgrCache.processes !== null) {
+              this.processCountCache = this.winTaskMgrCache.processes;
+            }
+          } catch {
+            // ignore malformed line
+          }
+        }
+      });
+      proc.on('exit', () => {
+        if (this.pdhProc === proc) {
+          this.pdhProc = null;
+        }
+      });
+    } catch {
+      this.pdhProc = null;
     }
   }
 
@@ -160,7 +274,7 @@ export class TelemetryService {
       // Heavier metrics heavily throttled so Krovex uses near-0% CPU while running/gaming
       const slowTasks: Promise<void>[] = [];
 
-      if (step % 4 === 0) {
+      if (step % 2 === 0) {
         slowTasks.push(
           this.readGpu().then((g) => {
             this.gpuCache = g;
@@ -239,8 +353,16 @@ export class TelemetryService {
       const ramUsedGb = Number((usedMem / 1024 ** 3).toFixed(1));
       const ramPercent = Math.round((usedMem / totalMem) * 100);
 
-      const cpuTotal = Math.round(load?.currentLoad ?? 0);
+      const pdhFresh = Date.now() - this.winTaskMgrCache.updatedAt < 6000;
+      const cpuTotal =
+        pdhFresh && this.winTaskMgrCache.cpuUtilPct !== null
+          ? this.winTaskMgrCache.cpuUtilPct
+          : Math.round(load?.currentLoad ?? 0);
       const cpuPerCore = (load?.cpus ?? []).map((c) => Math.round(c.load));
+      const cpuSpeedGhz =
+        pdhFresh && this.winTaskMgrCache.liveGhz !== null
+          ? this.winTaskMgrCache.liveGhz
+          : Number((this.cpuBaseSpeedGhz || (os.cpus()[0]?.speed ?? 0) / 1000).toFixed(2));
 
       const rxBytesSec = netStats.reduce((sum, n) => sum + Math.max(0, n.rx_sec || 0), 0);
       const txBytesSec = netStats.reduce((sum, n) => sum + Math.max(0, n.tx_sec || 0), 0);
@@ -258,7 +380,7 @@ export class TelemetryService {
         timestamp: Date.now(),
         cpuTotal,
         cpuPerCore,
-        cpuSpeedGhz: Number((this.cpuBaseSpeedGhz || (os.cpus()[0]?.speed ?? 0) / 1000).toFixed(2)),
+        cpuSpeedGhz,
         cpuTempC: this.cpuTempCache,
         ramUsedGb,
         ramTotalGb,
