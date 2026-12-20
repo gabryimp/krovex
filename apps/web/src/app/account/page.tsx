@@ -87,6 +87,17 @@ export default function AccountPage() {
   const isIt = lang === 'it';
 
   const [portalTab, setPortalTab] = useState<PortalTab>('overview');
+
+  useEffect(() => {
+    try {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (tabParam === 'remote' || tabParam === 'tickets' || tabParam === 'devices' || tabParam === 'overview') {
+        setPortalTab(tabParam);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [ticketCategory, setTicketCategory] = useState<SupportTicket['category']>('fivem');
   const [ticketSubject, setTicketSubject] = useState('');

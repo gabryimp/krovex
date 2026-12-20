@@ -1,5 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Check, ClipboardCheck, Globe, Monitor, Palette, RefreshCw, ShieldCheck } from 'lucide-react';
+import QRCode from 'qrcode';
+import {
+  Check,
+  ClipboardCheck,
+  Copy,
+  ExternalLink,
+  Globe,
+  Monitor,
+  Palette,
+  RefreshCw,
+  ShieldCheck,
+  Smartphone,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Language } from '@krovex/shared';
 import { Button, Card, Toggle, toast } from '@/components/ui';
@@ -111,6 +123,18 @@ export function SettingsPage() {
   };
 
   const isIt = settings.language === 'it';
+  const [remoteQrUrl, setRemoteQrUrl] = useState<string | null>(null);
+  const remoteControlUrl = 'https://krovex-tau.vercel.app/account?tab=remote';
+
+  useEffect(() => {
+    void QRCode.toDataURL(remoteControlUrl, {
+      width: 148,
+      margin: 1,
+      color: { dark: '#0B0C10', light: '#FFFFFF' },
+    })
+      .then(setRemoteQrUrl)
+      .catch(() => {});
+  }, []);
 
   const handleThemeSelect = (id: KrovexThemeId) => {
     applyTheme(id);
@@ -363,6 +387,55 @@ export function SettingsPage() {
               {isIt ? 'Cerca Aggiornamenti' : 'Check Updates'}
             </Button>
           </div>
+        </div>
+
+        {/* Mobile Cloud Remote Control QR Code */}
+        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+          <div className="max-w-md space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Smartphone className="h-4 w-4 text-kx-accent" />
+              <p className="text-sm font-medium text-kx-text">
+                {isIt ? 'Controllo Remoto da Telefono (QR Code)' : 'Phone Remote Control (QR Code)'}
+              </p>
+            </div>
+            <p className="text-xs text-kx-muted">
+              {isIt
+                ? 'Inquadra il QR Code con la fotocamera del telefono per aprire subito il pannello Controllo Remoto su /account (Smart Boost, ventole NVIDIA, cleaner e stato PC live).'
+                : 'Scan the QR Code with your phone camera to open the Remote Control panel on /account (Smart Boost, NVIDIA fan curve, cleaner, and live PC status).'}
+            </p>
+            <p className="break-all font-mono text-[11px] text-kx-subtle">{remoteControlUrl}</p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  void navigator.clipboard.writeText(remoteControlUrl);
+                  toast(isIt ? 'Link Controllo Remoto copiato!' : 'Remote Control link copied!', 'success');
+                }}
+              >
+                <Copy className="h-3.5 w-3.5" />
+                {isIt ? 'Copia link' : 'Copy link'}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void window.krovex?.license.openPortal()}
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                {isIt ? 'Apri Portale' : 'Open Portal'}
+              </Button>
+            </div>
+          </div>
+
+          {remoteQrUrl && (
+            <div className="rounded-xl border border-kx-border bg-white p-2 shadow-sm">
+              <img
+                src={remoteQrUrl}
+                alt="Krovex Phone Remote QR Code"
+                className="h-32 w-32 rounded-lg"
+              />
+            </div>
+          )}
         </div>
       </Card>
     </div>

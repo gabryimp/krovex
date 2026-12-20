@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
+  Eye,
   Gamepad2,
   KeyRound,
   Network,
@@ -25,19 +26,22 @@ import { useAppStore } from '@/store/useAppStore';
 interface NavItem {
   id: NavPageId;
   icon: LucideIcon;
-  section: 'main' | 'system';
+  section: 'core' | 'optimize' | 'system';
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', icon: Activity, section: 'main' },
-  { id: 'autoconfig', icon: Sparkles, section: 'main' },
-  { id: 'boost', icon: Zap, section: 'main' },
-  { id: 'tweaks', icon: SlidersHorizontal, section: 'main' },
-  { id: 'tuning', icon: Cpu, section: 'main' },
-  { id: 'guide', icon: BookOpenCheck, section: 'main' },
-  { id: 'network', icon: Network, section: 'main' },
-  { id: 'cleaner', icon: Trash2, section: 'main' },
-  { id: 'games', icon: Gamepad2, section: 'main' },
+  // Core daily use
+  { id: 'dashboard', icon: Activity, section: 'core' },
+  { id: 'boost', icon: Zap, section: 'core' },
+  { id: 'games', icon: Gamepad2, section: 'core' },
+  // Optimization engine
+  { id: 'autoconfig', icon: Sparkles, section: 'optimize' },
+  { id: 'tweaks', icon: SlidersHorizontal, section: 'optimize' },
+  { id: 'tuning', icon: Cpu, section: 'optimize' },
+  { id: 'network', icon: Network, section: 'optimize' },
+  { id: 'cleaner', icon: Trash2, section: 'optimize' },
+  // Guides & System
+  { id: 'guide', icon: BookOpenCheck, section: 'system' },
   { id: 'logs', icon: ScrollText, section: 'system' },
   { id: 'settings', icon: Settings, section: 'system' },
   { id: 'license', icon: KeyRound, section: 'system' },
@@ -49,8 +53,11 @@ export function Sidebar() {
   const setActivePage = useAppStore((s) => s.setActivePage);
   const collapsed = useAppStore((s) => s.settings.sidebarCollapsed);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
+  const boostActive = useAppStore((s) => s.boostActive);
+  const isIt = useAppStore((s) => s.settings.language === 'it');
 
-  const mainItems = NAV_ITEMS.filter((i) => i.section === 'main');
+  const coreItems = NAV_ITEMS.filter((i) => i.section === 'core');
+  const optimizeItems = NAV_ITEMS.filter((i) => i.section === 'optimize');
   const systemItems = NAV_ITEMS.filter((i) => i.section === 'system');
 
   const renderItem = (item: NavItem) => {
@@ -89,10 +96,17 @@ export function Sidebar() {
         <Icon
           className={cn(
             'relative z-10 h-[17px] w-[17px] shrink-0 transition-colors duration-150',
-            isActive ? 'text-kx-accent drop-shadow-[0_0_8px_rgb(var(--kx-accent-rgb)/0.55)]' : 'text-kx-muted group-hover:text-kx-text'
+            isActive
+              ? 'text-kx-accent drop-shadow-[0_0_8px_rgb(var(--kx-accent-rgb)/0.55)]'
+              : 'text-kx-muted group-hover:text-kx-text'
           )}
         />
         {!collapsed && <span className="relative z-10 truncate">{label}</span>}
+        {!collapsed && item.id === 'boost' && boostActive && (
+          <span className="relative z-10 ml-auto rounded-full border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-300">
+            ON
+          </span>
+        )}
       </button>
     );
 
@@ -109,29 +123,65 @@ export function Sidebar() {
 
   return (
     <motion.aside
-      animate={{ width: collapsed ? 68 : 224 }}
+      animate={{ width: collapsed ? 68 : 228 }}
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
       className="relative z-10 flex h-full shrink-0 flex-col justify-between border-r border-kx-border/90 bg-gradient-to-b from-[#0A0B0F] via-[#08090C] to-[#07080B] px-2.5 py-3"
     >
       <nav className="flex flex-col gap-0.5 overflow-y-auto pr-0.5" aria-label="Primary navigation">
         {!collapsed && (
           <div className="mb-1 px-3 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-kx-subtle">
-            Engine
+            {isIt ? 'Principale' : 'Core'}
           </div>
         )}
-        {mainItems.map(renderItem)}
+        {coreItems.map(renderItem)}
 
-        <div className="my-2.5 border-t border-kx-border/80" />
+        <div className="my-2 border-t border-kx-border/75" />
 
         {!collapsed && (
           <div className="mb-1 px-3 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-kx-subtle">
-            System
+            {isIt ? 'Ottimizzazione' : 'Optimization'}
+          </div>
+        )}
+        {optimizeItems.map(renderItem)}
+
+        <div className="my-2 border-t border-kx-border/75" />
+
+        {!collapsed && (
+          <div className="mb-1 px-3 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-kx-subtle">
+            {isIt ? 'Guide & Sistema' : 'Guides & System'}
           </div>
         )}
         {systemItems.map(renderItem)}
       </nav>
 
-      <div className="border-t border-kx-border/80 pt-2.5">
+      <div className="space-y-1.5 border-t border-kx-border/80 pt-2.5">
+        {!collapsed && (
+          <div className="flex items-center justify-between gap-2 rounded-kx border border-kx-border/80 bg-kx-surface/70 px-2.5 py-1.5 text-[11px]">
+            <span className="flex items-center gap-1.5 truncate text-kx-muted">
+              <span
+                className={cn(
+                  'h-2 w-2 shrink-0 rounded-full',
+                  boostActive
+                    ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                    : 'bg-kx-subtle'
+                )}
+              />
+              <span className={boostActive ? 'font-semibold text-emerald-300' : 'text-kx-muted'}>
+                {boostActive ? 'Boost ON' : 'Standby'}
+              </span>
+            </span>
+            <button
+              type="button"
+              title="Toggle Overlay HUD (Ctrl+Shift+O)"
+              onClick={() => void window.krovex?.overlay.toggle()}
+              className="inline-flex items-center gap-1 rounded border border-kx-border bg-kx-bg px-1.5 py-0.5 font-mono text-[10px] text-kx-text transition-colors hover:border-kx-accent/50 hover:text-white"
+            >
+              <Eye className="h-3 w-3 text-kx-accent" />
+              HUD
+            </button>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={() => void toggleSidebar()}

@@ -31,11 +31,9 @@
 ---
 
 ## 3. Upgrade Opzionali (v1.1 / Futuro)
-- [ ] **Sidebar a 3 gruppi** (Principale / Ottimizzazione / Guide & Sistema) con mini stato Boost/HUD in basso.
 - [ ] **Dominio custom** (es. `krovex.gg`) collegato a Vercel + aggiornamento `CORS_ORIGINS` su Render.
 - [ ] **Email OTP reali:** aggiungere `RESEND_API_KEY` + dominio verificato (se vuoi passare da `AUTO_VERIFY_EMAIL=true` a OTP).
 - [ ] **Cookie `HttpOnly` su `/admin`** al posto di `localStorage`.
 - [ ] **Benchmark FPS reale via `PresentMon`** (in affiancamento a quello simulato).
 - [ ] **Supporto ventole GPU AMD (`amdadlx64.dll`)** in `Krovex.Helper` (oggi live solo su NVIDIA `nvapi64.dll`).
-- [ ] **QR Code integrato in `Settings`** per aprire direttamente il Controllo Remoto da telefono.
 - [ ] *(Opzionale)* Riattivare **Krovex Route** con 1–2 VPS WireGuard (`infra/wireguard/provision-node.yml`).
