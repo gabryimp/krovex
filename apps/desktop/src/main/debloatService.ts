@@ -272,3 +272,198 @@ export async function setDebloatServiceState(
     };
   }
 }
+
+export interface InstallableSoftwareItem {
+  id: string;
+  name: string;
+  category: 'driver' | 'browser' | 'gaming' | 'utility';
+  description: string;
+  method: 'winget' | 'url';
+  wingetId?: string;
+  officialUrl?: string;
+}
+
+const INSTALL_CATALOG: readonly InstallableSoftwareItem[] = [
+  // Driver Ufficiali
+  {
+    id: 'nvidia_app',
+    name: 'NVIDIA App (Driver GeForce)',
+    category: 'driver',
+    description: 'App ufficiale NVIDIA per scaricare sempre gli ultimi driver Game Ready.',
+    method: 'winget',
+    wingetId: 'Nvidia.NvidiaApp',
+  },
+  {
+    id: 'amd_adrenalin',
+    name: 'AMD Adrenalin & Chipset',
+    category: 'driver',
+    description: 'Apre la pagina ufficiale AMD per scaricare driver Radeon e Chipset Ryzen.',
+    method: 'url',
+    officialUrl: 'https://www.amd.com/en/support/download/drivers.html',
+  },
+  {
+    id: 'intel_dsa',
+    name: 'Intel Driver & Support Assistant',
+    category: 'driver',
+    description: 'Rileva e aggiorna automaticamente driver Intel Chipset, Wi-Fi, LAN e GPU.',
+    method: 'winget',
+    wingetId: 'Intel.IntelDriverAndSupportAssistant',
+  },
+  // Browser & Chat
+  {
+    id: 'brave',
+    name: 'Brave Browser',
+    category: 'browser',
+    description: 'Browser veloce basato su Chromium con blocco tracker/pubblicità nativo.',
+    method: 'winget',
+    wingetId: 'Brave.Brave',
+  },
+  {
+    id: 'discord',
+    name: 'Discord',
+    category: 'browser',
+    description: 'Chat vocale e community gaming.',
+    method: 'winget',
+    wingetId: 'Discord.Discord',
+  },
+  {
+    id: 'spotify',
+    name: 'Spotify',
+    category: 'browser',
+    description: 'Musica e podcast in streaming.',
+    method: 'winget',
+    wingetId: 'Spotify.Spotify',
+  },
+  // Gaming
+  {
+    id: 'steam',
+    name: 'Steam',
+    category: 'gaming',
+    description: 'Launcher principale per giochi PC.',
+    method: 'winget',
+    wingetId: 'Valve.Steam',
+  },
+  {
+    id: 'epic_games',
+    name: 'Epic Games Launcher',
+    category: 'gaming',
+    description: 'Launcher per Fortnite, Rocket League e giochi Epic.',
+    method: 'winget',
+    wingetId: 'EpicGames.EpicGamesLauncher',
+  },
+  {
+    id: 'obs_studio',
+    name: 'OBS Studio',
+    category: 'gaming',
+    description: 'Registrazione gameplay e streaming a basso impatto CPU/GPU.',
+    method: 'winget',
+    wingetId: 'OBSProject.OBSStudio',
+  },
+  {
+    id: 'msi_afterburner',
+    name: 'MSI Afterburner',
+    category: 'gaming',
+    description: 'Overclock/undervolt GPU e monitoraggio RTSS avanzato.',
+    method: 'winget',
+    wingetId: 'Guru3D.Afterburner',
+  },
+  // Utility & Runtime
+  {
+    id: 'vcredist',
+    name: 'Visual C++ 2015–2022 (x64)',
+    category: 'utility',
+    description: 'Librerie runtime Microsoft indispensabili per evitare errori DLL nei giochi.',
+    method: 'winget',
+    wingetId: 'Microsoft.VCRedist.2015+.x64',
+  },
+  {
+    id: 'sevenzip',
+    name: '7-Zip',
+    category: 'utility',
+    description: 'Gestore archivi ZIP/RAR/7z leggero e gratuito.',
+    method: 'winget',
+    wingetId: '7zip.7zip',
+  },
+  {
+    id: 'vlc',
+    name: 'VLC Media Player',
+    category: 'utility',
+    description: 'Lettore video universale per qualsiasi formato clip/MP4/MKV.',
+    method: 'winget',
+    wingetId: 'VideoLAN.VLC',
+  },
+  {
+    id: 'hwinfo',
+    name: 'HWiNFO',
+    category: 'utility',
+    description: 'Monitoraggio sensori hardware completo (temperature VRM, CPU, GPU, RAM).',
+    method: 'winget',
+    wingetId: 'REALiX.HWiNFO',
+  },
+  {
+    id: 'cpuz',
+    name: 'CPU-Z',
+    category: 'utility',
+    description: 'Verifica immediata CPU, scheda madre, timing RAM e XMP/EXPO.',
+    method: 'winget',
+    wingetId: 'CPUID.CPU-Z',
+  },
+];
+
+export function listInstallableSoftware(): InstallableSoftwareItem[] {
+  return [...INSTALL_CATALOG];
+}
+
+export async function installSoftwareItem(
+  itemId: string
+): Promise<{ ok: boolean; message?: string; error?: string }> {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Disponibile solo su Windows.' };
+  }
+  const spec = INSTALL_CATALOG.find((i) => i.id === itemId);
+  if (!spec) {
+    return { ok: false, error: 'Software non riconosciuto.' };
+  }
+
+  if (spec.method === 'url' && spec.officialUrl) {
+    const { shell } = await import('electron');
+    await shell.openExternal(spec.officialUrl);
+    return { ok: true, message: `Pagina ufficiale di ${spec.name} aperta nel browser.` };
+  }
+
+  if (!spec.wingetId) {
+    return { ok: false, error: 'ID Winget mancante.' };
+  }
+
+  try {
+    await execFileAsync(
+      'winget.exe',
+      [
+        'install',
+        '--id',
+        spec.wingetId,
+        '--exact',
+        '--silent',
+        '--accept-package-agreements',
+        '--accept-source-agreements',
+      ],
+      { timeout: 180000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }
+    );
+    return { ok: true, message: `${spec.name} installato / aggiornato con successo!` };
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err);
+    if (/already installed|no applicable update|no newer package/i.test(raw)) {
+      return { ok: true, message: `${spec.name} è già installato e aggiornato.` };
+    }
+    if (/ENOENT|not recognized/i.test(raw)) {
+      return {
+        ok: false,
+        error: 'Winget non trovato su questo PC. Aggiorna "Programma di installazione app" dal Microsoft Store.',
+      };
+    }
+    return {
+      ok: false,
+      error: `Installazione ${spec.name} non riuscita: ${raw.slice(0, 180)}`,
+    };
+  }
+}

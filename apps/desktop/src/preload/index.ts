@@ -272,6 +272,9 @@ const bridge: KrovexBridge = {
       ipcRenderer.invoke('debloat:remove-app', appId),
     setService: (serviceGroupId: string, disable: boolean): Promise<{ ok: boolean; error?: string }> =>
       ipcRenderer.invoke('debloat:set-service', serviceGroupId, disable),
+    listInstallables: () => ipcRenderer.invoke('debloat:list-installables'),
+    installItem: (itemId: string): Promise<{ ok: boolean; message?: string; error?: string }> =>
+      ipcRenderer.invoke('debloat:install-item', itemId),
   },
 };
 

@@ -62,7 +62,13 @@ import {
   type SystemToolId,
 } from './biosService';
 import { runHardwareDiagnostics } from './diagnosticsService';
-import { removeBloatApp, scanDebloatStatus, setDebloatServiceState } from './debloatService';
+import {
+  installSoftwareItem,
+  listInstallableSoftware,
+  removeBloatApp,
+  scanDebloatStatus,
+  setDebloatServiceState,
+} from './debloatService';
 
 function writeCrashLog(kind: string, err: unknown): void {
   try {
@@ -961,6 +967,14 @@ function registerIpcHandlers(): void {
       return { ok: false, error: 'Parametri servizio non validi.' };
     }
     return setDebloatServiceState(serviceGroupId.trim(), disable);
+  });
+  ipcMain.handle('debloat:list-installables', () => listInstallableSoftware());
+  ipcMain.handle('debloat:install-item', (_event, itemId: unknown) => {
+    assertAuthorized();
+    if (typeof itemId !== 'string' || !itemId.trim()) {
+      return { ok: false, error: 'ID software non valido.' };
+    }
+    return installSoftwareItem(itemId.trim());
   });
 }
 

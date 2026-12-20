@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Download,
+  ExternalLink,
   PackageX,
   RefreshCw,
   RotateCcw,
@@ -27,18 +29,48 @@ interface DebloatServiceItem {
   startType: string;
 }
 
+interface InstallableItem {
+  id: string;
+  name: string;
+  category: 'driver' | 'browser' | 'gaming' | 'utility';
+  description: string;
+  method: 'winget' | 'url';
+  wingetId?: string;
+  officialUrl?: string;
+}
+
+const INSTALL_CATEGORY_LABELS: Record<'all' | InstallableItem['category'], string> = {
+  all: 'Tutti',
+  driver: 'Driver Ufficiali',
+  browser: 'Browser & Chat',
+  gaming: 'Gaming',
+  utility: 'Utility & Runtime',
+};
+
 export function DebloatPanel() {
   const [apps, setApps] = useState<DebloatAppItem[]>([]);
   const [services, setServices] = useState<DebloatServiceItem[]>([]);
+  const [installables, setInstallables] = useState<InstallableItem[]>([]);
+  const [installCat, setInstallCat] = useState<'all' | InstallableItem['category']>('all');
+  const [selectedInstallIds, setSelectedInstallIds] = useState<string[]>([
+    'brave',
+    'discord',
+    'vcredist',
+  ]);
+  const [installedNow, setInstalledNow] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const scan = async () => {
     setLoading(true);
     try {
-      const res = await window.krovex.debloat.scan();
+      const [res, catalog] = await Promise.all([
+        window.krovex.debloat.scan(),
+        window.krovex.debloat.listInstallables(),
+      ]);
       setApps(res.apps);
       setServices(res.services);
+      setInstallables(catalog);
       if (res.error) {
         toast(res.error, 'warning');
       }
@@ -166,6 +198,53 @@ export function DebloatPanel() {
       setBusyId(null);
     }
   };
+
+  const toggleSelectInstall = (id: string) => {
+    setSelectedInstallIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleInstallSingle = async (item: InstallableItem) => {
+    setBusyId(`inst:${item.id}`);
+    try {
+      const res = await window.krovex.debloat.installItem(item.id);
+      if (res.ok) {
+        setInstalledNow((prev) => ({ ...prev, [item.id]: true }));
+        toast(res.message ?? `${item.name} installato!`, 'success');
+      } else {
+        toast(res.error ?? `Errore installazione ${item.name}`, 'danger');
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleInstallSelected = async () => {
+    const targets = installables.filter((i) => selectedInstallIds.includes(i.id));
+    if (targets.length === 0) {
+      toast('Seleziona almeno un software o driver da installare.', 'info');
+      return;
+    }
+    setBusyId('__bulk_install__');
+    try {
+      let okCount = 0;
+      for (const item of targets) {
+        const res = await window.krovex.debloat.installItem(item.id);
+        if (res.ok) {
+          okCount += 1;
+          setInstalledNow((prev) => ({ ...prev, [item.id]: true }));
+        }
+      }
+      toast(`Installazione completata: ${okCount}/${targets.length} pacchetti pronti.`, 'success');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const filteredInstallables = installables.filter((i) =>
+    installCat === 'all' ? true : i.category === installCat
+  );
 
   const installedRecommendedCount = apps.filter(
     (a) => a.installed && a.recommendation === 'Rimuovi'
@@ -396,6 +475,116 @@ export function DebloatPanel() {
               );
             })}
           </div>
+        </div>
+      </Card>
+
+      {/* Section 3: Quick Software & Drivers Installer (Official Winget) */}
+      <Card className="p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Download className="h-4 w-4 text-kx-accent" />
+            <div>
+              <h2 className="text-sm font-bold text-white">
+                3. Installazione Rapida Software &amp; Driver (Winget Ufficiale)
+              </h2>
+              <p className="text-[11px] text-kx-muted">
+                Scarica e installa le ultime versioni ufficiali (NVIDIA App, Intel DSA, Brave,
+                Discord, Steam, OBS, Visual C++ e utility) in 1 click.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={busyId !== null || selectedInstallIds.length === 0}
+            onClick={() => void handleInstallSelected()}
+          >
+            <Download className="h-3.5 w-3.5" />
+            {busyId === '__bulk_install__'
+              ? 'Installazione...'
+              : `Installa selezionati (${selectedInstallIds.length})`}
+          </Button>
+        </div>
+
+        {/* Category Filter */}
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          {(['all', 'driver', 'browser', 'gaming', 'utility'] as const).map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setInstallCat(cat)}
+              className={cn(
+                'rounded-kx border px-2.5 py-1 text-[11px] font-medium transition-colors',
+                installCat === cat
+                  ? 'border-kx-accent bg-kx-accent text-white'
+                  : 'border-kx-border bg-kx-bg text-kx-muted hover:text-kx-text'
+              )}
+            >
+              {INSTALL_CATEGORY_LABELS[cat]}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid gap-2.5 md:grid-cols-2">
+          {filteredInstallables.map((item) => {
+            const selected = selectedInstallIds.includes(item.id);
+            const isBusy = busyId === `inst:${item.id}` || busyId === '__bulk_install__';
+            const done = Boolean(installedNow[item.id]);
+            return (
+              <div
+                key={item.id}
+                className={cn(
+                  'flex items-start justify-between gap-3 rounded-kx border p-3 transition-colors',
+                  done
+                    ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
+                    : selected
+                      ? 'border-kx-accent/40 bg-kx-accent/[0.05]'
+                      : 'border-kx-border bg-kx-bg/50'
+                )}
+              >
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={selected}
+                    onChange={() => toggleSelectInstall(item.id)}
+                    aria-label={item.name}
+                    className="mt-1 h-4 w-4 cursor-pointer accent-[#FF4B2B]"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-semibold text-white">{item.name}</span>
+                      <Badge variant={item.category === 'driver' ? 'accent' : 'neutral'}>
+                        {INSTALL_CATEGORY_LABELS[item.category]}
+                      </Badge>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-kx-muted">{item.description}</p>
+                    {item.wingetId && (
+                      <p className="mt-0.5 font-mono text-[10px] text-kx-subtle">
+                        winget: {item.wingetId}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <Button
+                  size="sm"
+                  variant={done ? 'ghost' : 'secondary'}
+                  disabled={busyId !== null}
+                  onClick={() => void handleInstallSingle(item)}
+                  className="shrink-0"
+                >
+                  {item.method === 'url' ? (
+                    <ExternalLink className="h-3 w-3" />
+                  ) : done ? (
+                    <CheckCircle2 className="h-3 w-3 text-emerald-400" />
+                  ) : (
+                    <Download className="h-3 w-3" />
+                  )}
+                  {isBusy ? '...' : item.method === 'url' ? 'Apri' : done ? 'Fatto' : 'Installa'}
+                </Button>
+              </div>
+            );
+          })}
         </div>
       </Card>
     </div>

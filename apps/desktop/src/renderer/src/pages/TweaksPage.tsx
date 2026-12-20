@@ -548,7 +548,7 @@ export function TweaksPage() {
             options={[
               { value: 'presets', label: `${t('ui.tweaks.presetsTab')} (${BUILTIN_PRESETS.length})` },
               { value: 'tweaks', label: `${t('ui.tweaks.allTweaksTab')} (${tweaks.length || 100})` },
-              { value: 'debloat', label: 'Debloat & Servizi' },
+              { value: 'debloat', label: 'Debloat & Install' },
             ]}
           />
 

@@ -273,5 +273,17 @@ export interface KrovexBridge {
     }>;
     removeApp: (appId: string) => Promise<{ ok: boolean; error?: string }>;
     setService: (serviceGroupId: string, disable: boolean) => Promise<{ ok: boolean; error?: string }>;
+    listInstallables: () => Promise<
+      Array<{
+        id: string;
+        name: string;
+        category: 'driver' | 'browser' | 'gaming' | 'utility';
+        description: string;
+        method: 'winget' | 'url';
+        wingetId?: string;
+        officialUrl?: string;
+      }>
+    >;
+    installItem: (itemId: string) => Promise<{ ok: boolean; message?: string; error?: string }>;
   };
 }
