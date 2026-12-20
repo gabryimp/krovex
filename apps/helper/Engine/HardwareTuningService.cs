@@ -122,6 +122,9 @@ public sealed class HardwareTuningService : IDisposable
     private readonly object _lock = new();
 
     private FanCurveConfigModel _fanConfig;
+    private readonly NvApiInterop _nvApi;
+    private Timer? _fanTimer;
+    private int _lastAppliedFanPct = -1;
     private int _coreOffsetMHz;
     private int _memOffsetMHz;
     private int _targetTempC = 83;
@@ -139,6 +142,8 @@ public sealed class HardwareTuningService : IDisposable
         _fanConfigPath = Path.Combine(dataRoot, "fan-curve.json");
         _interruptBackupPath = Path.Combine(dataRoot, "interrupt-backups.dat");
         _fanConfig = LoadFanConfig();
+        _nvApi = NvApiInterop.TryCreate();
+        SyncFanTimerState();
     }
 
     // ── GPU Info & Tuning ─────────────────────────────────────────────────────
@@ -153,6 +158,18 @@ public sealed class HardwareTuningService : IDisposable
             nv.TargetTempC = _targetTempC;
             nv.WatchdogActive = _watchdogActive;
             nv.VoltageCurve = _voltageCurve;
+            if (_nvApi.IsAvailable)
+            {
+                nv.SupportsFanControl = _nvApi.SupportsFanControl;
+                if (_nvApi.FanCount > 0) nv.FanCount = _nvApi.FanCount;
+                var liveRpm = _nvApi.TryGetFanRpm();
+                if (liveRpm.HasValue) nv.FanRpm = liveRpm.Value;
+                var liveTemp = _nvApi.TryGetGpuTempC();
+                if (liveTemp.HasValue) nv.TempC = liveTemp.Value;
+                nv.ApiName = _nvApi.SupportsFanControl
+                    ? $"nvidia-smi + {_nvApi.ApiLabel}"
+                    : nv.ApiName;
+            }
             if (_defaultPowerW <= 0) _defaultPowerW = nv.PowerDefaultW;
             return nv;
         }
@@ -425,7 +442,31 @@ public sealed class HardwareTuningService : IDisposable
                 .ToList();
 
             _fanConfig = cfg;
+            _lastAppliedFanPct = -1;
             SaveFanConfig(cfg);
+            SyncFanTimerState();
+
+            string appliedNote;
+            if (cfg.Mode == "default")
+            {
+                appliedNote = _nvApi.TryRestoreAutoFan()
+                    ? "Driver auto fan curve restored via nvapi64.dll"
+                    : "Saved default mode";
+            }
+            else if (_nvApi.SupportsFanControl)
+            {
+                var temp = _nvApi.TryGetGpuTempC() ?? 50;
+                var target = InterpolateFan(cfg.Points, temp);
+                var ok = _nvApi.TrySetFanPercent(target);
+                if (ok) _lastAppliedFanPct = target;
+                appliedNote = ok
+                    ? $"Live NVAPI fan curve active ({target}% @ {temp}C)"
+                    : "Curve saved (driver rejected manual fan override)";
+            }
+            else
+            {
+                appliedNote = "Curve saved (nvapi64.dll fan control unavailable on this GPU)";
+            }
 
             _logger.Log(new AuditLogEntry
             {
@@ -433,12 +474,63 @@ public sealed class HardwareTuningService : IDisposable
                 TweakId = "tuning.fan_curve",
                 Target = cfg.PresetName,
                 OldValue = "-",
-                NewValue = $"mode={cfg.Mode}, points={cfg.Points.Count}",
+                NewValue = $"mode={cfg.Mode}, points={cfg.Points.Count}, {appliedNote}",
                 Result = "ok",
             });
 
-            return new { ok = true, config = _fanConfig };
+            return new { ok = true, config = _fanConfig, live = _nvApi.SupportsFanControl, message = appliedNote };
         }
+    }
+
+    private void SyncFanTimerState()
+    {
+        var shouldRun = _nvApi.SupportsFanControl && _fanConfig.Mode != "default";
+        if (shouldRun && _fanTimer is null)
+        {
+            _fanTimer = new Timer(_ => ApplyLiveFanTick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3));
+        }
+        else if (!shouldRun && _fanTimer is not null)
+        {
+            _fanTimer.Dispose();
+            _fanTimer = null;
+        }
+    }
+
+    private void ApplyLiveFanTick()
+    {
+        if (!_nvApi.SupportsFanControl) return;
+        lock (_lock)
+        {
+            if (_fanConfig.Mode == "default") return;
+            var temp = _nvApi.TryGetGpuTempC();
+            if (!temp.HasValue) return;
+            var target = InterpolateFan(_fanConfig.Points, temp.Value);
+            // 2% hysteresis prevents noisy fan hunting
+            if (_lastAppliedFanPct >= 0 && Math.Abs(target - _lastAppliedFanPct) < 2) return;
+            if (_nvApi.TrySetFanPercent(target))
+            {
+                _lastAppliedFanPct = target;
+            }
+        }
+    }
+
+    private static int InterpolateFan(List<FanCurvePointModel> points, int tempC)
+    {
+        if (points.Count == 0) return 35;
+        if (tempC <= points[0].TempC) return Math.Clamp(points[0].FanPct, 0, 100);
+        if (tempC >= points[^1].TempC) return Math.Clamp(points[^1].FanPct, 0, 100);
+        for (int i = 0; i < points.Count - 1; i++)
+        {
+            var a = points[i];
+            var b = points[i + 1];
+            if (tempC >= a.TempC && tempC <= b.TempC)
+            {
+                var span = Math.Max(1, b.TempC - a.TempC);
+                var ratio = (double)(tempC - a.TempC) / span;
+                return Math.Clamp((int)Math.Round(a.FanPct + ratio * (b.FanPct - a.FanPct)), 0, 100);
+            }
+        }
+        return 50;
     }
 
     private FanCurveConfigModel LoadFanConfig()
@@ -1005,11 +1097,15 @@ public sealed class HardwareTuningService : IDisposable
 
     public void Dispose()
     {
-        // Safety Watchdog: restore GPU power/clocks to stock if modified and watchdog is enabled
+        _fanTimer?.Dispose();
+        _fanTimer = null;
+        // Safety Watchdog: restore GPU power/clocks/fans to stock if modified and watchdog is enabled
         if (_watchdogActive && _powerLimitModified && _defaultPowerW > 0 && _sys.IsElevated())
         {
             RunNvidiaSmi($"-pl {Math.Round(_defaultPowerW).ToString(CultureInfo.InvariantCulture)}");
             RunNvidiaSmi("-rgc");
+            RunNvidiaSmi("-rmc");
         }
+        _nvApi.Dispose();
     }
 }
