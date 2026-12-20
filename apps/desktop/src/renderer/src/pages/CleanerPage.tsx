@@ -41,6 +41,7 @@ export function CleanerPage() {
   const [lastRun, setLastRun] = useState<CleanerRunResult | null>(null);
 
   const [startupItems, setStartupItems] = useState<StartupItem[]>([]);
+  const [startupFilter, setStartupFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [loadingStartup, setLoadingStartup] = useState(false);
   const [repairing, setRepairing] = useState(false);
 
@@ -395,10 +396,37 @@ export function CleanerPage() {
         </>
       )}
 
-      {tab === 'startup' && (
+      {tab === 'startup' && (() => {
+        const enabledCount = startupItems.filter((i) => i.enabled).length;
+        const disabledCount = startupItems.length - enabledCount;
+        const filteredStartup = startupItems.filter((i) =>
+          startupFilter === 'all' ? true : startupFilter === 'enabled' ? i.enabled : !i.enabled
+        );
+        return (
         <StaggerItem className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-kx-muted">{t('ui.cleaner.startupSubtitle')}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: `All (${startupItems.length})` },
+                  { id: 'enabled', label: `Active (${enabledCount})` },
+                  { id: 'disabled', label: `Disabled (${disabledCount})` },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setStartupFilter(f.id)}
+                  className={`rounded-kx border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    startupFilter === f.id
+                      ? 'border-kx-accent bg-kx-accent text-white'
+                      : 'border-kx-border bg-kx-bg text-kx-muted hover:text-kx-text'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
             <Button size="sm" variant="secondary" loading={loadingStartup} onClick={() => void loadStartup()}>
               <RefreshCw className="h-3.5 w-3.5" />
               {t('ui.common.refresh')}
@@ -407,19 +435,24 @@ export function CleanerPage() {
 
           <Card padding="none" className="overflow-hidden">
             <div className="divide-y divide-kx-border/60">
-              {startupItems.length === 0 ? (
+              {filteredStartup.length === 0 ? (
                 <div className="p-6 text-center text-xs text-kx-muted">
                   {loadingStartup ? '...' : t('ui.cleaner.noStartupEntries')}
                 </div>
               ) : (
-                startupItems.map((item) => (
+                filteredStartup.map((item) => (
                   <div
                     key={item.id}
                     className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-kx-surface-hover/50"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-kx-text">{item.name}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`text-sm font-medium ${item.enabled ? 'text-kx-text' : 'text-kx-muted line-through'}`}>
+                          {item.name}
+                        </span>
+                        <Badge variant={item.enabled ? 'success' : 'neutral'}>
+                          {item.enabled ? 'ON' : 'OFF'}
+                        </Badge>
                         <Badge variant="neutral">{item.source}</Badge>
                         <Badge
                           variant={
@@ -450,7 +483,8 @@ export function CleanerPage() {
             </div>
           </Card>
         </StaggerItem>
-      )}
+        );
+      })()}
     </StaggerContainer>
   );
 }

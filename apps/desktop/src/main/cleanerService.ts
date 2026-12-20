@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from 'child_process';
-import { existsSync, readdirSync, rmSync, statSync } from 'fs';
+import { existsSync, readdirSync, renameSync, rmSync, statSync } from 'fs';
 import os from 'os';
 import { join, normalize, resolve } from 'path';
 import { promisify } from 'util';
@@ -401,10 +401,20 @@ export function runCleaner(req: CleanerRunRequest): CleanerRunResult {
   };
 }
 
-// --- Startup Manager (Reversible HKCU\Run <-> HKCU\Software\Krovex\DisabledRun) ---
+// --- Startup Manager (Reversible HKCU\Run <-> HKCU\Software\Krovex\DisabledRun + Startup Folder + HKLM\Run / WOW6432Node) ---
 const HKCU_RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const HKCU_DISABLED = 'HKCU\\Software\\Krovex\\DisabledRun';
 const HKLM_RUN = 'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+const HKLM_WOW64_RUN = 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run';
+const STARTUP_FOLDER = join(
+  process.env['APPDATA'] ?? '',
+  'Microsoft',
+  'Windows',
+  'Start Menu',
+  'Programs',
+  'Startup'
+);
+const DISABLED_EXT = '.krovex_disabled';
 
 function estimateImpact(name: string, cmd: string): 'low' | 'medium' | 'high' {
   const combined = `${name} ${cmd}`.toLowerCase();
@@ -436,13 +446,42 @@ async function queryRegRun(keyPath: string): Promise<Array<{ name: string; comma
   }
 }
 
+async function listStartupFolderItems(): Promise<StartupItem[]> {
+  if (!STARTUP_FOLDER || !existsSync(STARTUP_FOLDER)) return [];
+  try {
+    const entries = readdirSync(STARTUP_FOLDER, { withFileTypes: true });
+    const out: StartupItem[] = [];
+    for (const e of entries) {
+      if (!e.isFile()) continue;
+      if (e.name.toLowerCase() === 'desktop.ini') continue;
+      const isDisabled = e.name.endsWith(DISABLED_EXT);
+      const displayName = isDisabled ? e.name.slice(0, -DISABLED_EXT.length) : e.name;
+      const fullPath = join(STARTUP_FOLDER, e.name);
+      out.push({
+        id: `folder:${displayName}`,
+        name: displayName,
+        command: fullPath,
+        source: 'StartupFolder',
+        enabled: !isDisabled,
+        impact: estimateImpact(displayName, fullPath),
+        canToggle: true,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 export async function listStartupItems(): Promise<StartupItem[]> {
   if (process.platform !== 'win32') return [];
 
-  const [hkcuActive, hkcuDisabled, hklmActive] = await Promise.all([
+  const [hkcuActive, hkcuDisabled, hklmActive, hklmWow64, folderItems] = await Promise.all([
     queryRegRun(HKCU_RUN),
     queryRegRun(HKCU_DISABLED),
     queryRegRun(HKLM_RUN),
+    queryRegRun(HKLM_WOW64_RUN),
+    listStartupFolderItems(),
   ]);
 
   const items: StartupItem[] = [
@@ -473,12 +512,38 @@ export async function listStartupItems(): Promise<StartupItem[]> {
       impact: estimateImpact(i.name, i.command),
       canToggle: false,
     })),
+    ...hklmWow64.map((i) => ({
+      id: `wow64:${i.name}`,
+      name: i.name,
+      command: i.command,
+      source: 'HKLM\\Run' as const,
+      enabled: true,
+      impact: estimateImpact(i.name, i.command),
+      canToggle: false,
+    })),
+    ...folderItems,
   ];
 
-  return items.sort((a, b) => a.name.localeCompare(b.name));
+  return items.sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name));
 }
 
 export async function toggleStartupItem(itemId: string, enabled: boolean): Promise<StartupItem[]> {
+  if (itemId.startsWith('folder:')) {
+    const baseName = itemId.slice('folder:'.length);
+    const activePath = join(STARTUP_FOLDER, baseName);
+    const disabledPath = `${activePath}${DISABLED_EXT}`;
+    try {
+      if (enabled && existsSync(disabledPath)) {
+        renameSync(disabledPath, activePath);
+      } else if (!enabled && existsSync(activePath)) {
+        renameSync(activePath, disabledPath);
+      }
+    } catch {
+      // ignore permission/rename errors
+    }
+    return listStartupItems();
+  }
+
   if (!itemId.startsWith('hkcu:')) {
     return listStartupItems();
   }
