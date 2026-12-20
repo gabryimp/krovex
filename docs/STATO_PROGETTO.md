@@ -1,77 +1,79 @@
 # Stato del Progetto Krovex — Riepilogo Completo
 
 > **Ultimo aggiornamento:** 20 Dicembre 2026  
+> **Stato:** `IN STANDBY` (Tool Desktop v0.1.0 completo e verificato; fase sito + lancio tra 1–2 mesi)  
 > **Repository GitHub:** `https://github.com/gabryimp/krovex` (branch `main`)  
-> **Cartella locale:** `C:\Users\rosag\.gemini\antigravity\scratch\krovex`
+> **Cartella Desktop:** `C:\Users\rosag\Desktop\krovex`  
+> **Copia Scratch:** `C:\Users\rosag\.gemini\antigravity\scratch\krovex`
 
 ---
 
 ## 1. Tutto ciò che è stato completato
 
 ### App Desktop (`apps/desktop`) & Helper `.NET 8` (`apps/helper`)
-- **100 Tweak Windows reversibili** in `packages/shared/src/catalog/tweaks.catalog.json` (backup cifrato Windows DPAPI):
-  - Fix anti-microstutter applicati (`MMCSS SystemResponsiveness=10`, rimosso duplicato `Win32PrioritySeparation`, ridotti i tweak aggressivi non raccomandati).
-  - Aggiunto tweak **Visual Effects: Adjust for Best Performance** (`perf.reduce_visual_effects`, 8 chiavi reali Windows, marcato `recommended: true`).
-  - Toggle ON/OFF fluido con aggiornamento ottimistico + rollback selettivo per categoria (`performance` / `network` / `privacy`) + **Ripristina tutto**.
-- **Sezione Tweaks → Debloat & Servizi** (`DebloatPanel.tsx` + `debloatService.ts`):
-  - **14 app Windows preinstallate** con rilevamento reale, rimozione singola e pulsante 1-click *Rimuovi app*.
-  - **10 servizi Windows** con stato reale, *Disabilita / Ripristina (Manuale)* e pulsante 1-click **Applica tutto consigliato (App + Servizi)**.
-- **Dashboard → Benchmark prima e dopo** (`FpsBenchmarkCard.tsx`):
-  - KPI **FPS medi**, **1% low** e **FT Score** con barre di confronto animate (**grigio: baseline**, **verde: dopo i tweak**) legate al numero reale di tweak attivi, affiancato agli snapshot reali di telemetria (Ping, CPU, RAM, Processi).
-- **Hardware Tuning Reale (`apps/helper`)**:
-  - Power Limit NVIDIA reale (`nvidia-smi -pl`).
-  - **Curva ventole NVIDIA live & lettura RPM** tramite `nvapi64.dll` (`NvApiInterop.cs` + `HardwareTuningService.cs`), con ripristino automatico alla chiusura.
-  - Modalità **PCIe MSI** e **Interrupt Affinity**.
-  - *(Nota trasparente: Core/Memory Offset e Voltage Curve restano solo profilo per evitare crash driver; `amdadlx64.dll` AMD non è collegato.)*
-- **Sezione Cleaner**:
-  - Pulizia sicura cache & temp, pulizia RAM Standby, rimozione Ghost Devices.
-  - **Startup Manager / Avvio Automatico** (HKCU, HKLM, WOW6432Node, StartupFolder reversibile `.krovex_disabled`) con filtri `All / Active / Disabled` e badge `ON/OFF`.
-  - **Processi Attivi** ordinati per RAM occupata con ricerca per nome/PID e pulsante **Termina** protetto da blocklist processi di sistema.
-- **Sezione Guide & Check** (`GuidePage.tsx` + `BiosPage.tsx` + `diagnosticsService.ts`):
-  - **Tab 1 — Manutenzione & Diagnostica:** Diagnostica reale (**errori WHEA ultimi 7 giorni**, **salute/temp SSD & NVMe**, **link Ethernet 100 Mbps vs 1 Gbps**), checklist Driver/Bluetooth/Stampanti/Monitor/Audio salvata in locale, **7 scorciatoie 1-click Windows** e **Riavvia Spooler Stampa**.
-  - **Tab 2 — Guida BIOS / UEFI:** rilevamento sola lettura (scheda madre, CPU, RAM + avviso XMP/EXPO spento, UEFI/Secure Boot/TPM/VT-x), percorsi ASUS/MSI/Gigabyte/ASRock, **Punto di Ripristino Windows 1-click** e **Riavvia nel BIOS (UEFI) 1-click**.
-- **UI, Performance & Stabilità**:
-  - **System Tray Popover dark-glass animato** (`trayPopover.ts`, click destro/sinistro, telemetria live CPU/RAM/Ping, Boost, preset, azioni rapide).
-  - **Mini Overlay HUD animata** (`Ctrl+Shift+O`) e **Smart Boost** (`Ctrl+Shift+B`).
-  - Polling telemetria e Game Watcher ridotti dell'~80% per eliminare lag.
-  - **Krovex Route** messa in pausa (rimossa dalla Sidebar, codice conservato).
-  - Timeout `cloudRemoteWorker.ts` alzato a `20s` + crash logger globale `<userData>/crash.log`.
-  - Script locale developer **`pnpm.cmd --filter @krovex/desktop dev:bypass`** (salta il login solo in locale non pacchettizzato; nell'`.exe` dei clienti la protezione resta 100% attiva).
+- **105 Tweak Windows reversibili** in `packages/shared/src/catalog/tweaks.catalog.json` (backup cifrato Windows DPAPI, `0` servizi di sistema/anti-cheat toccati):
+  - Performance, Rete, Privacy e Preferenze Windows (inclusi OneDrive removal, Mouse Acceleration, Sticky Keys, Estensioni file, Num Lock, `Visual Effects: Adjust for Best Performance`, fix anti-microstutter `MMCSS SystemResponsiveness=10`).
+  - Toggle ON/OFF ottimistico + rollback selettivo per categoria + **Ripristina tutto**.
+- **Tweaks → Debloat, Servizi, App Store & Personalizzazione Gaming** (`DebloatPanel.tsx` + `debloatService.ts`):
+  - **14 app Windows preinstallate** + **10 servizi Windows** con rilevamento reale, rimozione/disabilitazione reversibile e 1-click **Applica tutto consigliato**.
+  - **15 App & Driver essenziali (Winget)** installabili 1-click.
+  - **Krovex Start Menu:** installazione/disinstallazione MSI 100% silenziose (download diretto GitHub Release, zero `winget`), sprite pulsante Start `[K]` dark-glass `56×168` anti-sovrapposizione e skin dark ufficiale compilata `Midnight` *(nota tecnica: mai usare file `.skin7` plain-text senza bitmap compilate)*.
+  - **Taskbar Gaming Windows 11:** `Predefinita` / `Trasparente` / `Vetro Krovex` / `Opaca Dark`, `Icone Centrate` / `Sinistra`, `Barra Pulita`, `Auto-Hide` e `Ripristina Barra`.
+- **Dashboard, Telemetria 1:1 & Benchmark:**
+  - Reader persistente `pdh.dll` (`PdhAddEnglishCounterW` in `telemetry.ts`) sincronizzato con **Gestione Attività Windows 11** (`% Processor Utility`, GHz Turbo live, processi ogni 1.5s, GPU ogni 3s).
+  - Snapshot reali Prima/Dopo + card **Benchmark prima e dopo** (`FpsBenchmarkCard.tsx`).
+- **Hardware Tuning Reale (`apps/helper`):**
+  - Power Limit NVIDIA reale (`nvidia-smi -pl`), **curva ventole NVIDIA live & RPM** via `nvapi64.dll`, **PCIe MSI Mode** e **Interrupt Affinity** (`6/6` test unitari `.NET 8` verdi).
+  - *(Core/Memory Offset e Voltage Curve restano solo profilo; `amdadlx64.dll` AMD pianificato per v1.1.)*
+- **Sezione Cleaner & Avvio Automatico Sincronizzato:**
+  - Pulizia cache & temp, pulizia RAM Standby, rimozione Ghost Devices.
+  - **Startup Manager sincronizzato bidirezionalmente con Windows Task Manager** (`StartupApproved` 12-byte `REG_BINARY` + UWP/Store `AppModel\SystemAppData` + auto-refresh al focus).
+  - **Processi Attivi** ordinati per RAM occupata con ricerca nome/PID e blocklist processi critici.
+- **Sezione Guide & Check (`GuidePage.tsx` + `BiosPage.tsx`):**
+  - **Tab 1 — Manutenzione & Diagnostica:** errori WHEA 7 giorni, salute/temp SSD & NVMe, link Ethernet, checklist salvata in locale, **10 Pannelli Classici Windows**, **7 scorciatoie 1-click** e **Riavvia Spooler Stampa**.
+  - **Tab 2 — Guida BIOS / UEFI:** rilevamento sola lettura (scheda madre, CPU, RAM + avviso XMP/EXPO, UEFI/Secure Boot/TPM/VT-x), percorsi ASUS/MSI/Gigabyte/ASRock e **Riavvia nel BIOS (UEFI) 1-click**.
+- **Sicurezza, Stabilità, Troubleshoot & UX:**
+  - **Centro Sicurezza, Punto di Ripristino & Troubleshoot (1-Click)** in Impostazioni (`SettingsPage.tsx`): crea Punto di Ripristino, `rstrui.exe`, Ripristina tutti i 105 tweak, `DISM + SFC`, Reset Rete, FiveM PC-Check Repair, Reset Taskbar/Start, Esporta Diagnostica `.txt`.
+  - **React `AppErrorBoundary`** globale in `main.tsx`.
+  - **Hardening PowerShell `-EncodedCommand` UTF-16LE** su tutti gli script multi-riga (`debloatService.ts`, `telemetry.ts`, `biosService.ts`, `diagnosticsService.ts`), verificato live senza errori.
+  - **Chiusura permanente 1-click:** TitleBar pulsante rosso *Esci*, System Tray Popover *Chiudi del tutto*, JumpList Taskbar (`--quit`).
+  - **Modalità locali:** `dev:bypass` (senza login) e **`dev:showcase` / `--showcase`** (Dry-Run sicuro per demo e video).
+  - **Parità IPC verificata:** `97` invoke = `97` handle (`diff = 0`), catalogo `105 = 105 = 105` (`shared` / `helper` / `web`), `0` sourcemap.
+  - **Krovex Route** in pausa (rimossa dalla Sidebar, codice conservato).
 
-### Sito Web (`apps/web` — Next.js 14)
-- Landing page con animazioni, simulatore interattivo 1:1 (6 lingue), pricing collegato alla vendita su Discord.
-- **Mega Guida `/docs` (145 schede reali):** tutti i 100 tweak Windows con filtri, guida BIOS con checklist salvabile da telefono, tuning, rete, tutorial FiveM/Valorant/CS2/Fortnite/anti-stutter, FAQ, glossario e pulsante **Stampa / PDF**.
-- **Stato Servizi `/status`** con ping live `/health`, latenza ms e SHA-256 release.
-- **SEO:** `sitemap.xml` e `robots.txt` (`/admin` e `/account` esclusi dall'indicizzazione).
-- **Area Clienti (`/account`):** riscatto chiave licenza, download, controllo remoto da telefono, gestione dispositivi/HWID, ticket supporto, card Mega Guida.
-- **Area Admin (`/admin`):** login con username/password (+ supporto 2FA TOTP), gestione chiavi/licenze/ordini, tutti i dati demo rimossi.
-
-### Backend API (`apps/api`) & Bot Discord (`apps/bot`)
-- **API Fastify + Prisma (PostgreSQL Neon):** Native ESM, persistenza DB completa (utenti, licenze, dispositivi, ordini, ticket, link Discord), lockout anti-bruteforce, rate-limit, `AUTO_VERIFY_EMAIL=true` per vendita Discord (Hard Gate licenza sempre attivo).
-- **Bot Discord (`apps/bot`):** `/setup-server`, `/ticket-panel`, `/genkey`, `/revoke`, `/sales`, `/announce`, `/clear`, `/buy`, `/redeem`, `/status`, `/resethwid`, `/faq`, `/docs`, `/vouch` e **trascrizione automatica `.txt`** alla chiusura dei ticket.
-- **GitHub Actions CI:** `.github/workflows/ci.yml` verifica build/typecheck di tutto il monorepo + test `.NET 8`.
+### Sito Web (`apps/web`), API (`apps/api`), Bot Discord (`apps/bot`) & Video Promo
+- **Sito Web Next.js 14:** Landing + simulatore 1:1 (6 lingue), **Mega Guida `/docs` (150 schede reali)**, `/status`, `/download`, `/account` (con controllo remoto da telefono), `/admin` (2FA TOTP, zero dati demo), SEO (`sitemap.xml`, `robots.txt`).
+- **Backend API Fastify + Prisma (Neon PostgreSQL):** Native ESM, persistenza completa, lockout anti-bruteforce, `AUTO_VERIFY_EMAIL=true` (Hard Gate licenza attivo), GitHub Actions CI.
+- **Bot Discord.js:** `/setup-server`, `/ticket-panel` (trascrizione `.txt`), `/genkey`, `/revoke`, `/sales`, `/announce`, `/clear`, `/buy`, `/redeem`, `/status`, `/resethwid`, `/faq`, `/docs`, `/vouch`.
+- **Video Promo completati:**
+  - Master 1080p 60fps sul Desktop: `C:\Users\rosag\Desktop\Krovex_Promo_Final_2026.mp4` (`50.62 MB`, ~70.7s, VO neurale italiano + beat + SFX).
+  - Versione invideo Cinema Grade 16:9: `https://invideo.io/@gabry-461015/krovex-launch-showcase-video/tree/main/seq-2.1`.
 
 ---
 
-## 2. Dove siamo rimasti esattamente
+## 2. Dove siamo rimasti esattamente (Standby)
 
-- **Codice & Git:** tutto committato e pushato su `origin/main` (cartella pulita).
-- **Installer Windows finale:** `apps/desktop/dist-installer/Krovex-Setup-0.1.0.exe` (`98,070,104` byte), firmato localmente come `CN=Krovex Di Gabriele Impalà` (self-signed per test).
+- **Codice & Git:** tutto committato e pushato su `origin/main` (albero di lavoro pulito).
+- **Installer Windows finale:** `apps/desktop/dist-installer/Krovex-Setup-0.1.0.exe`, firmato localmente come `CN=Krovex Di Gabriele Impalà`.
 - **SHA-256 attuale:** `E6B3EA1AE91D6F5F39552A8A41781156F43C77D26B87196A450560236C1F2613`
-- **Hosting attualmente SPENTO / IN PAUSA (come richiesto per il mese di test):**
+- **Hosting attualmente SPENTO / IN PAUSA:**
   - **Vercel (`krovex`):** in pausa (`live: false`).
-  - **Render (`krovex-api`):** sospeso / offline (`503`).
-- **Backup locale ZIP:** salvato in `C:\Users\rosag\.gemini\antigravity\scratch\krovex-backup-2026-12-20.zip`.
+  - **Render (`krovex-api`):** sospeso / offline.
+- **Backup completi:**
+  - Cartella sul Desktop: `C:\Users\rosag\Desktop\krovex` (esclusi `node_modules`/`.next` → al primo utilizzo lancia `pnpm.cmd install`).
+  - ZIP Desktop: `C:\Users\rosag\Desktop\krovex-backup-2026-12-20.zip`
+  - ZIP Scratch: `C:\Users\rosag\.gemini\antigravity\scratch\krovex-backup-2026-12-20.zip`
 
 ---
 
-## 3. Cosa resta da fare al lancio (tra 1 mese)
+## 3. Cosa resta da fare alla ripresa / lancio (tra 1–2 mesi)
 
-1. **Riaccendere hosting:** riattivare **Render** (`krovex-api`) e **Vercel** (`krovex`).
-2. **Sicurezza pre-vendita:** ruotare i segreti su Render (`SERVER_PEPPER`, `ADMIN_API_SECRET`, `ADMIN_PASSWORD`, `ADMIN_TOTP_SECRET`, `BOT_SERVICE_TOKEN`, `JWT_PRIVATE_KEY_PEM`) e attivare `ADMIN_REQUIRE_TOTP=true`.
-3. **Link Discord sul sito:** aggiungere `NEXT_PUBLIC_DISCORD_INVITE_URL` su Vercel.
-4. **Avviare il Bot Discord:** compilare `apps/bot/.env`, avviare il bot (host 24/7) e lanciare `/setup-server` nel server Discord.
-5. **GitHub Release:** caricare `Krovex-Setup-0.1.0.exe` nelle Releases di GitHub (`v0.1.0`).
-6. **Keep-alive API:** configurare **UptimeRobot** (gratis) su `https://krovex-api.onrender.com/health` ogni 10–14 min.
-7. **Rimuovere SmartScreen (opzionale/commerciale):** firmare con **Azure Trusted Signing** (~€10/mese) o certificato **EV** e inviare la release a **Microsoft Security Intelligence**.
-8. *(Opzionale v1.1)*: applicare la Sidebar a 3 gruppi, aggiungere lettura FPS reale via `PresentMon` e ventole AMD `amdadlx64.dll`.
+1. **Rifinire il sito Web (`apps/web`)** se desideri nuove sezioni o aggiornamenti grafici pre-lancio.
+2. **Riaccendere hosting:** riattivare **Render** (`krovex-api`) e **Vercel** (`krovex`).
+3. **Sicurezza pre-vendita:** ruotare i segreti su Render (`SERVER_PEPPER`, `ADMIN_API_SECRET`, `ADMIN_PASSWORD`, `ADMIN_TOTP_SECRET`, `BOT_SERVICE_TOKEN`, `JWT_PRIVATE_KEY_PEM`) e attivare `ADMIN_REQUIRE_TOTP=true`.
+4. **Link Discord sul sito:** aggiungere `NEXT_PUBLIC_DISCORD_INVITE_URL` su Vercel.
+5. **Avviare il Bot Discord:** compilare `apps/bot/.env`, avviare il bot (host 24/7) e lanciare `/setup-server` nel server Discord.
+6. **GitHub Release:** caricare `Krovex-Setup-0.1.0.exe` nelle Releases di GitHub (`v0.1.0`).
+7. **Keep-alive API:** configurare **UptimeRobot** (gratis) su `https://krovex-api.onrender.com/health` ogni 10–14 min.
+8. **Rimuovere SmartScreen (commerciale):** firmare con **Azure Trusted Signing** (~€10/mese) o certificato **EV** e inviare la release a **Microsoft Security Intelligence**.
+9. *(Opzionale v1.1)*: Sidebar a 3 gruppi, FPS reali via `PresentMon`, ventole AMD `amdadlx64.dll`.
