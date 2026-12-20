@@ -14,7 +14,7 @@ import {
 
 const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'https://krovex-api.onrender.com';
 const INSTALLER_VERSION = '0.1.0';
-const INSTALLER_SHA256 = '8250EAB0E17E83F8550EEE6CA9B9D05BDD2C129F91034ACF63A81537D4194A67';
+const INSTALLER_SHA256 = '07DCEFBB77CD42CFC1EF1BCC82EE368CDDC59261FFCC01DE2962C0219328F2E6';
 
 export default function StatusPage() {
   const [apiState, setApiState] = useState<'checking' | 'online' | 'offline'>('checking');

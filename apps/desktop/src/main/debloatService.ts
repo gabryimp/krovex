@@ -578,6 +578,7 @@ try {
   const srcIcon = iconCandidates.find((p) => existsSync(p)) ?? '';
   const outDir = join(process.env['LOCALAPPDATA'] ?? '', 'Krovex');
   const spritePath = join(outDir, 'krovex-start-button.png');
+  const skinPath = join(outDir, 'KrovexDark.skin7');
 
   const psScript = `
 $ErrorActionPreference = 'Stop'
@@ -644,10 +645,58 @@ $g.Dispose()
 $bmp.Save('${spritePath.replace(/'/g, "''")}', [System.Drawing.Imaging.ImageFormat]::Png)
 $bmp.Dispose()
 
+$skinContent = @"
+About=Krovex Dark Obsidian Skin
+Version=2
+
+Main_opacity=solid
+Main_background=#0A0C12
+Main2_background=#10131C
+Main_padding=8,8,8,8
+Main2_padding=10,8,10,8
+Main_icon_padding=4,4,8,4
+Main_text_padding=2,6,8,6
+Main2_text_padding=6,6,8,6
+
+Main_font="Segoe UI",normal,-10
+Main2_font="Segoe UI",normal,-10
+Main_text_color=#F5F7FA,#FFFFFF,#64748B,#FFFFFF
+Main2_text_color=#CBD5E1,#FFFFFF,#64748B,#FFFFFF
+
+Main_selection=#FF4D1A
+Main2_selection=#FF4D1A
+Main_separator=#1E2433
+Main2_separator=#1E2433
+
+Programs_background=#0A0C12
+Programs_selection=#FF4D1A
+Programs_text_color=#F5F7FA,#FFFFFF,#64748B,#FFFFFF
+
+Search_background=#141824
+Search_text_color=#F5F7FA
+Search_padding=8,8,8,8
+
+Shutdown_background=#141824
+Shutdown_selection=#FF4D1A
+Shutdown_text_color=#F5F7FA,#FFFFFF
+Shutdown_padding=8,6,8,6
+
+Submenu_background=#0F1219
+Submenu_selection=#FF4D1A
+Submenu_text_color=#F5F7FA,#FFFFFF,#64748B,#FFFFFF
+Submenu_separator=#1E2433
+Submenu_font="Segoe UI",normal,-10
+
+User_image_size=0
+User_name_font="Segoe UI",bold,-11
+User_name_color=#FF6B3D
+"@
+[IO.File]::WriteAllText('${skinPath.replace(/'/g, "''")}', $skinContent, [Text.Encoding]::ASCII)
+
 $basePath = 'HKCU:\\Software\\OpenShell\\StartMenu'
 $regPath = 'HKCU:\\Software\\OpenShell\\StartMenu\\Settings'
 
-# Stop any running StartMenu.exe before applying settings so it reloads cleanly with the Krovex logo
+# Stop any running StartMenu.exe before applying settings so it reloads cleanly with the Krovex logo & skin
 Stop-Process -Name 'StartMenu' -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 350
 
@@ -661,12 +710,10 @@ New-ItemProperty -Path $regPath -Name 'StartButtonType' -Value 'CustomButton' -P
 New-ItemProperty -Path $regPath -Name 'StartButtonPath' -Value '${spritePath.replace(/'/g, "''")}' -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'StartButtonSize' -Value 56 -PropertyType DWord -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'MenuStyle' -Value 'Win7' -PropertyType String -Force | Out-Null
-New-ItemProperty -Path $regPath -Name 'SkinW7' -Value 'Midnight' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'SkinW7' -Value '${skinPath.replace(/'/g, "''")}' -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'SkinVariationW7' -Value '' -PropertyType String -Force | Out-Null
-New-ItemProperty -Path $regPath -Name 'EnableGlass' -Value 1 -PropertyType DWord -Force | Out-Null
-New-ItemProperty -Path $regPath -Name 'GlassOverride' -Value 1 -PropertyType DWord -Force | Out-Null
-New-ItemProperty -Path $regPath -Name 'GlassColor' -Value 0x14100C -PropertyType DWord -Force | Out-Null
-New-ItemProperty -Path $regPath -Name 'GlassOpacity' -Value 94 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'EnableGlass' -Value 0 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'GlassOverride' -Value 0 -PropertyType DWord -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'ShowUserPicture' -Value 0 -PropertyType DWord -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'SkipMetro' -Value 1 -PropertyType DWord -Force | Out-Null
 
@@ -727,7 +774,8 @@ if ($null -ne $entry) {
 
 Remove-Item -Path 'HKCU:\\Software\\OpenShell' -Recurse -Force -ErrorAction SilentlyContinue
 $sprite = Join-Path $env:LOCALAPPDATA 'Krovex\\krovex-start-button.png'
-Remove-Item -Path $sprite -Force -ErrorAction SilentlyContinue
+$skin = Join-Path $env:LOCALAPPDATA 'Krovex\\KrovexDark.skin7'
+Remove-Item -Path $sprite,$skin -Force -ErrorAction SilentlyContinue
 `.trim();
 
   try {
