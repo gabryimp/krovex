@@ -32,6 +32,9 @@ export function Navbar() {
           <Link href="/download" className="transition-colors hover:text-kx-text">
             {copy.nav.download}
           </Link>
+          <Link href="/docs" className="transition-colors hover:text-kx-text">
+            Docs
+          </Link>
           <Link href="/account" className="transition-colors hover:text-kx-text">
             {copy.nav.account}
           </Link>

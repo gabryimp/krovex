@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   Activity,
+  BookOpen,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -888,6 +889,34 @@ export default function AccountPage() {
               {redeemMsg}
             </div>
           )}
+
+          {/* MEGA GUIDA & DOCS CARD */}
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-kx-accent/35 bg-gradient-to-r from-kx-accent/10 via-[#111318] to-[#111318] p-5">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-kx border border-kx-accent/40 bg-kx-accent/15 text-kx-accent">
+                <BookOpen className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-white">
+                  {isIt
+                    ? 'Mega Guida & Docs Krovex (145 Schede)'
+                    : 'Krovex Mega Guide & Docs (145 Pages)'}
+                </h2>
+                <p className="mt-0.5 text-xs text-kx-muted">
+                  {isIt
+                    ? 'Tutti i 100 tweak Windows spiegati, guida BIOS/UEFI (ASUS/MSI/Gigabyte/ASRock), tutorial FiveM/Valorant/CS2 e salvataggio PDF.'
+                    : 'All 100 Windows tweaks explained, BIOS/UEFI guide (ASUS/MSI/Gigabyte/ASRock), FiveM/Valorant/CS2 tutorials, and PDF print.'}
+                </p>
+              </div>
+            </div>
+            <a
+              href="/docs"
+              className="inline-flex h-9 items-center gap-2 rounded-kx bg-kx-accent px-4 text-xs font-semibold text-white hover:bg-kx-accent-hover"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              {isIt ? 'Apri Mega Guida' : 'Open Docs'}
+            </a>
+          </div>
 
           {!activeLicense ? (
             <div className="rounded-xl border border-kx-warning/40 bg-kx-warning-muted/20 p-7 text-center">
