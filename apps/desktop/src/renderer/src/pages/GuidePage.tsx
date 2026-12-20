@@ -15,6 +15,7 @@ import {
   Printer,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Volume2,
   Wrench,
 } from 'lucide-react';
@@ -228,6 +229,7 @@ export function GuidePage() {
     }
   });
   const [spoolerBusy, setSpoolerBusy] = useState(false);
+  const [restorePointBusy, setRestorePointBusy] = useState(false);
   const [diagBusy, setDiagBusy] = useState(false);
   const [diag, setDiag] = useState<{
     wheaErrorCount7d: number | null;
@@ -286,6 +288,22 @@ export function GuidePage() {
     const res = await window.krovex.bios.openSystemTool(tool);
     if (!res.ok) {
       toast(res.error ?? 'Impossibile aprire lo strumento di Windows.', 'danger');
+    }
+  };
+
+  const handleCreateRestorePoint = async () => {
+    setRestorePointBusy(true);
+    try {
+      const res = await window.krovex.bios.createRestorePoint();
+      if (res.ok) {
+        toast('Punto di ripristino Windows creato con successo!', 'success');
+      } else {
+        toast(res.error ?? 'Impossibile creare il punto di ripristino.', 'danger');
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Errore punto di ripristino', 'danger');
+    } finally {
+      setRestorePointBusy(false);
     }
   };
 
@@ -359,7 +377,16 @@ export function GuidePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleCreateRestorePoint()}
+            disabled={restorePointBusy}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+            {restorePointBusy ? 'Creazione...' : 'Crea Punto di Ripristino'}
+          </Button>
           <Button
             variant="secondary"
             size="sm"

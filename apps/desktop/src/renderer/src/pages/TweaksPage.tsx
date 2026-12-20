@@ -93,6 +93,7 @@ export function TweaksPage() {
 
   const [reviewOpen, setReviewOpen] = useState(false);
   const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
+  const [creatingRestorePoint, setCreatingRestorePoint] = useState(false);
   const [infoTweak, setInfoTweak] = useState<TweakWithState | null>(null);
   const [importedPreset, setImportedPreset] = useState<{
     name: string;
@@ -210,6 +211,23 @@ export function TweaksPage() {
       await refresh();
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleCreateRestorePoint = async () => {
+    if (!window.krovex) return;
+    setCreatingRestorePoint(true);
+    try {
+      const res = await window.krovex.bios.createRestorePoint();
+      if (res.ok) {
+        toast('Punto di ripristino Windows creato con successo!', 'success');
+      } else {
+        toast(res.error ?? 'Impossibile creare il punto di ripristino.', 'danger');
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Errore punto di ripristino', 'danger');
+    } finally {
+      setCreatingRestorePoint(false);
     }
   };
 
@@ -489,6 +507,15 @@ export function TweaksPage() {
           >
             <Undo2 className="h-3.5 w-3.5" />
             {t('ui.tweaks.revertLast')}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={creatingRestorePoint || busyId !== null}
+            onClick={() => void handleCreateRestorePoint()}
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+            {creatingRestorePoint ? 'Creazione...' : 'Punto di ripristino'}
           </Button>
           <Button
             size="sm"
