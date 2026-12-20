@@ -477,6 +477,8 @@ export async function installSoftwareItem(
         '--id',
         spec.wingetId,
         '--exact',
+        '--source',
+        'winget',
         '--silent',
         '--accept-package-agreements',
         '--accept-source-agreements',
@@ -485,11 +487,17 @@ export async function installSoftwareItem(
     );
     return { ok: true, message: `${spec.name} installato / aggiornato con successo!` };
   } catch (err) {
-    const raw = err instanceof Error ? err.message : String(err);
-    if (/already installed|no applicable update|no newer package/i.test(raw)) {
+    const e = err as { message?: string; stdout?: string; stderr?: string; code?: number };
+    const combined = `${e.message ?? ''}\n${e.stdout ?? ''}\n${e.stderr ?? ''}`;
+    if (
+      e.code === -1978335189 ||
+      /already installed|no applicable update|no newer package|gi[aà] installato|nessun aggiornamento|nessun pacchetto/i.test(
+        combined
+      )
+    ) {
       return { ok: true, message: `${spec.name} è già installato e aggiornato.` };
     }
-    if (/ENOENT|not recognized/i.test(raw)) {
+    if (/ENOENT|not recognized/i.test(combined)) {
       return {
         ok: false,
         error: 'Winget non trovato su questo PC. Aggiorna "Programma di installazione app" dal Microsoft Store.',
@@ -497,7 +505,7 @@ export async function installSoftwareItem(
     }
     return {
       ok: false,
-      error: `Installazione ${spec.name} non riuscita: ${raw.slice(0, 180)}`,
+      error: `Installazione ${spec.name} non riuscita: ${(e.message ?? String(err)).slice(0, 180)}`,
     };
   }
 }
@@ -512,33 +520,68 @@ export async function installKrovexStartMenu(): Promise<{
   }
 
   // 1. Install official Open-Shell engine via Winget (MIT)
-  try {
-    await execFileAsync(
-      'winget.exe',
-      [
-        'install',
-        '--id',
-        'Open-Shell.Open-Shell-Menu',
-        '--exact',
-        '--silent',
-        '--accept-package-agreements',
-        '--accept-source-agreements',
-      ],
-      { timeout: 180000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }
-    );
-  } catch (err) {
-    const raw = err instanceof Error ? err.message : String(err);
-    if (!/already installed|no applicable update|no newer package/i.test(raw)) {
-      if (/ENOENT|not recognized/i.test(raw)) {
+  const openShellExe = 'C:\\Program Files\\Open-Shell\\StartMenu.exe';
+
+  // 1. Install Open-Shell if not already present (winget first, then direct GitHub Releases fallback with UAC)
+  if (!existsSync(openShellExe)) {
+    let wingetSucceeded = false;
+    try {
+      await execFileAsync(
+        'winget.exe',
+        [
+          'install',
+          '--id',
+          'Open-Shell.Open-Shell-Menu',
+          '--exact',
+          '--source',
+          'winget',
+          '--silent',
+          '--accept-package-agreements',
+          '--accept-source-agreements',
+        ],
+        { timeout: 180000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }
+      );
+      wingetSucceeded = true;
+    } catch (err) {
+      const e = err as { message?: string; stdout?: string; stderr?: string; code?: number };
+      const combined = `${e.message ?? ''}\n${e.stdout ?? ''}\n${e.stderr ?? ''}`;
+      if (
+        e.code === -1978335189 ||
+        /already installed|no applicable update|no newer package|gi[aà] installato|nessun aggiornamento|nessun pacchetto/i.test(
+          combined
+        ) ||
+        existsSync(openShellExe)
+      ) {
+        wingetSucceeded = true;
+      }
+    }
+
+    if (!wingetSucceeded && !existsSync(openShellExe)) {
+      const fallbackPs = `
+$ErrorActionPreference = 'Stop'
+$url = 'https://github.com/Open-Shell/Open-Shell-Menu/releases/download/v4.4.198/OpenShellSetup_4_4_198.exe'
+$tmp = Join-Path $env:TEMP 'OpenShellSetup_4_4_198.exe'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
+$p = Start-Process -FilePath $tmp -ArgumentList '/qn','ADDLOCAL=StartMenu' -Verb RunAs -Wait -PassThru
+Remove-Item -Path $tmp -Force -ErrorAction SilentlyContinue
+if ($p.ExitCode -ne 0 -and -not (Test-Path 'C:\\Program Files\\Open-Shell\\StartMenu.exe')) {
+  throw "Installer uscito con codice $($p.ExitCode)"
+}
+`.trim();
+      try {
+        await execFileAsync(
+          'powershell.exe',
+          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', fallbackPs],
+          { timeout: 180000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }
+        );
+      } catch (fallbackErr) {
+        const msg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
         return {
           ok: false,
-          error: 'Winget non trovato. Aggiorna "Programma di installazione app" dal Microsoft Store.',
+          error: `Impossibile installare Krovex Start Menu (avvia Krovex come Amministratore o accetta il prompt UAC): ${msg.slice(0, 160)}`,
         };
       }
-      return {
-        ok: false,
-        error: `Impossibile installare il modulo Krovex Start Menu: ${raw.slice(0, 180)}`,
-      };
     }
   }
 
