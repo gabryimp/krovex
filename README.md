@@ -4,45 +4,94 @@
 
 Suite professionale per l'ottimizzazione PC gaming su Windows: motore tweak reversibile cifrato DPAPI, tuning hardware nativo `.NET 8`, portale web con Mega Guida `/docs` (145 schede), API licensing Fastify + Prisma e Bot Discord completo.
 
+---
+
+## Documentazione Principale
+
+| Guida | A chi è rivolta | Contenuto |
+| :--- | :--- | :--- |
+| **[Guida Owner & Ripristino](docs/GUIDA_OWNER.md)** | Sviluppatore / Proprietario | Come ripartire da zero se cambi PC, variabili env (Render/Vercel/Bot), accensione/spegnimento hosting, gestione vendite/licenze, sicurezza pre-lancio |
+| **[Guida Cliente](docs/GUIDA_CLIENTE.md)** | Utenti finali / Clienti | Installazione, verifica SHA-256, riscatto chiave, uso di Tweaks/Boost/HUD/BIOS/Diagnostica, controllo remoto da telefono, ripristino e supporto |
+| **[Guida Deploy](docs/DEPLOY_LAUNCH.md)** | Infrastruttura | Configurazione hosting gratuito (Neon + Render + Vercel) |
+| **[Code Signing](docs/CODE_SIGNING.md)** | Release Windows | Firma digitale installer per rimuovere Windows SmartScreen |
+
+---
+
 ## Struttura del Monorepo
 
 ```text
 krovex/
 ├── apps/
-│   ├── desktop/        # Electron + React + Tailwind + Framer Motion (100 tweak, HUD, Tray Popover, Guide & BIOS)
-│   ├── helper/         # C# .NET 8 Windows Helper (Registry/DPAPI, nvapi64.dll ventole NVIDIA, MSI/IRQ)
+│   ├── desktop/        # Electron + React + Tailwind + Framer Motion (100 tweak, HUD, Tray Popover, Guide & Check + BIOS)
+│   ├── helper/         # C# .NET 8 Windows Helper (Registry/DPAPI, nvapi64.dll ventole NVIDIA, nvidia-smi, MSI/IRQ)
 │   ├── helper.tests/   # Test unitari xUnit per Krovex.Helper
-│   ├── api/            # Fastify + Prisma + PostgreSQL (Licensing, Auth, Remote Cloud, Admin)
-│   ├── web/            # Next.js 14 (Landing, Simulatore, /docs 145 schede, /account, /admin, /status)
-│   └── bot/            # Discord.js Bot (/setup-server, /ticket-panel, /genkey, /vouch, /docs, trascrizioni)
+│   ├── api/            # Fastify + Prisma + PostgreSQL (Licensing, Auth, Remote Cloud, Admin, Discord)
+│   ├── web/            # Next.js 14 (Landing, Simulatore, /docs 145 schede, /account, /admin, /status, /download)
+│   └── bot/            # Discord.js Bot (/setup-server, /ticket-panel, /genkey, /revoke, /vouch, /docs, trascrizioni)
 ├── packages/
 │   └── shared/         # Tipi TypeScript condivisi, schemi Zod e catalogo 100 tweak
-├── docs/               # Documentazione deploy, code signing e audit
+├── docs/               # Guide Owner, Cliente, Deploy e Code Signing
 ├── scripts/            # Script di firma locale
+├── render.yaml         # Blueprint Docker gratuito per Render.com
 └── .github/workflows/  # CI automatica (build/typecheck monorepo + test .NET 8)
 ```
 
-## Avvio Rapido (Sviluppo Locale)
+---
+
+## Ripartire da Zero (Disaster Recovery)
+
+Se cambi PC o perdi la cartella locale, tutto il codice è salvato su GitHub (`main`). Ti bastano **Node.js 20+**, **pnpm 9.15+**, **Git** e **.NET 8 SDK**:
 
 ```powershell
-# Installa le dipendenze
+# 1. Clona il progetto
+git clone https://github.com/gabryimp/krovex.git
+cd krovex
+
+# 2. Installa le dipendenze
 pnpm.cmd install
 
-# Compila il pacchetto condiviso
+# 3. Compila il pacchetto condiviso
 pnpm.cmd --filter @krovex/shared build
 
-# Avvia l'app Desktop in modalità developer (senza login)
-pnpm.cmd --filter @krovex/desktop dev:bypass
+# 4. Compila e copia il .NET 8 Helper dentro l'app Desktop
+dotnet publish apps/helper/Krovex.Helper.csproj -c Release -r win-x64 --self-contained false -o apps/desktop/resources/helper
 
-# Avvia il sito Web in locale (http://localhost:3000)
-pnpm.cmd --filter @krovex/web dev
+# 5. Rigenera l'installer Windows (.exe)
+pnpm.cmd --filter @krovex/desktop package:win
 ```
 
-## Comandi Principali
+L'installer finale viene creato in:
+`apps/desktop/dist-installer/Krovex-Setup-0.1.0.exe`
 
-- `pnpm.cmd --filter @krovex/desktop dev:bypass` — Avvia Electron + Vite in locale con bypass auth (disattivato automaticamente nelle build pacchettizzate)
-- `pnpm.cmd --filter @krovex/desktop package:win` — Compila l'installer Windows `apps/desktop/dist-installer/Krovex-Setup-0.1.0.exe`
-- `pnpm.cmd --filter @krovex/web build` — Build produzione Next.js
-- `pnpm.cmd --filter @krovex/bot build` — Compila il Bot Discord
-- `pnpm.cmd --filter @krovex/api build` — Compila il backend Fastify
-- `dotnet test apps/helper.tests/Krovex.Helper.Tests.csproj` — Esegue i test del `.NET 8` Helper
+---
+
+## Comandi Rapidi di Sviluppo
+
+```powershell
+# Avvia Desktop in modalità developer (SENZA login — disattivato nelle build .exe)
+pnpm.cmd --filter @krovex/desktop dev:bypass
+
+# Avvia il sito Web in locale (http://localhost:3000 — incluse /docs e /status)
+pnpm.cmd --filter @krovex/web dev
+
+# Avvia il Bot Discord (richiede apps/bot/.env compilato)
+pnpm.cmd --filter @krovex/bot start
+
+# Verifiche complete (typecheck + build)
+pnpm.cmd --filter @krovex/shared build
+pnpm.cmd --filter @krovex/api build
+pnpm.cmd --filter @krovex/bot build
+pnpm.cmd --filter @krovex/web build
+pnpm.cmd --filter @krovex/desktop typecheck
+dotnet test apps/helper.tests/Krovex.Helper.Tests.csproj
+```
+
+---
+
+## Infrastruttura & Hosting
+
+- **Database:** Neon PostgreSQL (EU Frankfurt)
+- **API Backend:** Render.com Docker (`https://krovex-api.onrender.com`)
+- **Sito Web:** Vercel Hobby (`https://krovex-tau.vercel.app`, Root Directory: `apps/web`)
+- **Download Installer:** GitHub Releases (`Krovex-Setup-0.1.0.exe`)
+- **Ultimo SHA-256 verificato:** `DDCD4307DD2CCE4BAD3C5E9BDEBCDE84EA50BD71723C9CD2944A6809AC210568`
