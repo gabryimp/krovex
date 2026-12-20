@@ -35,6 +35,7 @@ import {
 import { useAppStore } from '@/store/useAppStore';
 import { useTelemetryStore } from '@/store/useTelemetryStore';
 import { exportBeforeAfterPng } from '@/lib/beforeAfterCanvas';
+import { FpsBenchmarkCard } from '@/components/dashboard/FpsBenchmarkCard';
 
 function formatDelta(
   before: number | null | undefined,
@@ -605,6 +606,11 @@ export function DashboardPage() {
             &quot;After&quot; to see real measured differences.
           </p>
         </Card>
+      </StaggerItem>
+
+      {/* Row 4: Simulated FPS / 1% Low / FT Score Before & After Benchmark */}
+      <StaggerItem>
+        <FpsBenchmarkCard />
       </StaggerItem>
     </StaggerContainer>
   );
