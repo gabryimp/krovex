@@ -204,9 +204,10 @@ while ($true) {
 `.trim();
 
     try {
+      const encoded = Buffer.from(ps, 'utf16le').toString('base64');
       const proc = spawn(
         'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-Command', ps],
+        ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
         { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
       );
       this.pdhProc = proc;

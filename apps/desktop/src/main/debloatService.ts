@@ -5,6 +5,10 @@ import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
 
+function encodePs(script: string): string {
+  return Buffer.from(script, 'utf16le').toString('base64');
+}
+
 export interface DebloatAppStatus {
   id: string;
   name: string;
@@ -125,7 +129,7 @@ foreach ($sn in @(${svcListPs})) {
   try {
     const { stdout } = await execFileAsync(
       'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodePs(psScript)],
       { timeout: 15000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }
     );
 
@@ -558,7 +562,7 @@ try {
     try {
       await execFileAsync(
         'powershell.exe',
-        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', installPs],
+        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodePs(installPs)],
         { timeout: 180000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }
       );
     } catch (installErr) {
@@ -679,7 +683,7 @@ if (Test-Path $exe) {
   try {
     await execFileAsync(
       'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodePs(psScript)],
       { timeout: 25000, windowsHide: true }
     );
     return {
@@ -734,7 +738,7 @@ Remove-Item -Path $sprite,$skin -Force -ErrorAction SilentlyContinue
   try {
     await execFileAsync(
       'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', uninstallPs],
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodePs(uninstallPs)],
       { timeout: 120000, windowsHide: true }
     );
     return {
@@ -795,7 +799,7 @@ if ($null -ne $os -and [int]$os.CustomTaskbar -eq 1) {
   try {
     const { stdout } = await execFileAsync(
       'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-Command', ps],
+      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodePs(ps)],
       { timeout: 6000, windowsHide: true }
     );
     const parsed = JSON.parse(stdout.trim()) as Partial<TaskbarSettingsState>;
@@ -902,7 +906,7 @@ if (Test-Path $exe) {
   try {
     await execFileAsync(
       'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encodePs(ps)],
       { timeout: 25000, windowsHide: true }
     );
     const note =

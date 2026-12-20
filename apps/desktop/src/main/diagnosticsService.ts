@@ -85,7 +85,7 @@ try {
   try {
     const { stdout } = await execFileAsync(
       'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(psScript, 'utf16le').toString('base64')],
       { timeout: 15000, windowsHide: true, maxBuffer: 1024 * 1024 }
     );
     const parsed = JSON.parse(stdout.trim() || '{}') as {

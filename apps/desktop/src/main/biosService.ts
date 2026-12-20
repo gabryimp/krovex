@@ -134,7 +134,7 @@ if ($bios.ReleaseDate) {
   try {
     const { stdout } = await execFileAsync(
       'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(psScript, 'utf16le').toString('base64')],
       { timeout: 12000, windowsHide: true, maxBuffer: 1024 * 1024 }
     );
 
