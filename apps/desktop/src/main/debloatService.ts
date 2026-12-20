@@ -522,66 +522,51 @@ export async function installKrovexStartMenu(): Promise<{
   // 1. Install official Open-Shell engine via Winget (MIT)
   const openShellExe = 'C:\\Program Files\\Open-Shell\\StartMenu.exe';
 
-  // 1. Install Open-Shell if not already present (winget first, then direct GitHub Releases fallback with UAC)
+  // 1. Install Open-Shell 100% silently (extract64 -> msiexec /qn /norestart ADDLOCAL=StartMenu, zero GUI)
   if (!existsSync(openShellExe)) {
-    let wingetSucceeded = false;
-    try {
-      await execFileAsync(
-        'winget.exe',
-        [
-          'install',
-          '--id',
-          'Open-Shell.Open-Shell-Menu',
-          '--exact',
-          '--source',
-          'winget',
-          '--silent',
-          '--accept-package-agreements',
-          '--accept-source-agreements',
-        ],
-        { timeout: 180000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }
-      );
-      wingetSucceeded = true;
-    } catch (err) {
-      const e = err as { message?: string; stdout?: string; stderr?: string; code?: number };
-      const combined = `${e.message ?? ''}\n${e.stdout ?? ''}\n${e.stderr ?? ''}`;
-      if (
-        e.code === -1978335189 ||
-        /already installed|no applicable update|no newer package|gi[aà] installato|nessun aggiornamento|nessun pacchetto/i.test(
-          combined
-        ) ||
-        existsSync(openShellExe)
-      ) {
-        wingetSucceeded = true;
-      }
-    }
-
-    if (!wingetSucceeded && !existsSync(openShellExe)) {
-      const fallbackPs = `
+    const installPs = `
 $ErrorActionPreference = 'Stop'
 $url = 'https://github.com/Open-Shell/Open-Shell-Menu/releases/download/v4.4.198/OpenShellSetup_4_4_198.exe'
-$tmp = Join-Path $env:TEMP 'OpenShellSetup_4_4_198.exe'
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
-$p = Start-Process -FilePath $tmp -ArgumentList '/qn','ADDLOCAL=StartMenu' -Verb RunAs -Wait -PassThru
-Remove-Item -Path $tmp -Force -ErrorAction SilentlyContinue
-if ($p.ExitCode -ne 0 -and -not (Test-Path 'C:\\Program Files\\Open-Shell\\StartMenu.exe')) {
-  throw "Installer uscito con codice $($p.ExitCode)"
+$workDir = Join-Path $env:TEMP ('krovex-openshell-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $workDir | Out-Null
+$exePath = Join-Path $workDir 'OpenShellSetup_4_4_198.exe'
+try {
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  Invoke-WebRequest -Uri $url -OutFile $exePath -UseBasicParsing
+
+  # Extract official 64-bit MSI so msiexec runs 100% silently with zero wizard UI
+  $ext = Start-Process -FilePath $exePath -ArgumentList 'extract64' -WorkingDirectory $workDir -Wait -PassThru -WindowStyle Hidden
+  $msi = Get-ChildItem -Path $workDir -Filter '*.msi' -ErrorAction SilentlyContinue | Select-Object -First 1
+
+  if ($null -ne $msi) {
+    $msiArgs = "/i \`"$($msi.FullName)\`" /qn /norestart ADDLOCAL=StartMenu"
+    $p = Start-Process -FilePath 'msiexec.exe' -ArgumentList $msiArgs -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+    if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010 -and -not (Test-Path 'C:\\Program Files\\Open-Shell\\StartMenu.exe')) {
+      throw "msiexec uscito con codice $($p.ExitCode)"
+    }
+  } else {
+    $p = Start-Process -FilePath $exePath -ArgumentList '/qn ADDLOCAL=StartMenu' -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+    if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010 -and -not (Test-Path 'C:\\Program Files\\Open-Shell\\StartMenu.exe')) {
+      throw "Installer uscito con codice $($p.ExitCode)"
+    }
+  }
+} finally {
+  Remove-Item -Path $workDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 `.trim();
-      try {
-        await execFileAsync(
-          'powershell.exe',
-          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', fallbackPs],
-          { timeout: 180000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }
-        );
-      } catch (fallbackErr) {
-        const msg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
-        return {
-          ok: false,
-          error: `Impossibile installare Krovex Start Menu (avvia Krovex come Amministratore o accetta il prompt UAC): ${msg.slice(0, 160)}`,
-        };
-      }
+
+    try {
+      await execFileAsync(
+        'powershell.exe',
+        ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', installPs],
+        { timeout: 180000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }
+      );
+    } catch (installErr) {
+      const msg = installErr instanceof Error ? installErr.message : String(installErr);
+      return {
+        ok: false,
+        error: `Impossibile installare Krovex Start Menu (accetta il prompt UAC o avvia Krovex come Amministratore): ${msg.slice(0, 160)}`,
+      };
     }
   }
 
@@ -640,19 +625,30 @@ $g.Dispose()
 $bmp.Save('${spritePath.replace(/'/g, "''")}', [System.Drawing.Imaging.ImageFormat]::Png)
 $bmp.Dispose()
 
+$basePath = 'HKCU:\\Software\\OpenShell\\StartMenu'
 $regPath = 'HKCU:\\Software\\OpenShell\\StartMenu\\Settings'
+
+# Stop any running StartMenu.exe before applying settings so it reloads cleanly with the Krovex logo
+Stop-Process -Name 'StartMenu' -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 350
+
+New-Item -Path $basePath -Force | Out-Null
+New-ItemProperty -Path $basePath -Name 'ShowedStyle2' -Value 1 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $basePath -Name 'CSettingsDlg' -Value ([byte[]]@(0,0,0,0)) -PropertyType Binary -Force | Out-Null
+
 New-Item -Path $regPath -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'EnableStartButton' -Value 1 -PropertyType DWord -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'StartButtonType' -Value 'CustomButton' -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'StartButtonPath' -Value '${spritePath.replace(/'/g, "''")}' -PropertyType String -Force | Out-Null
-New-ItemProperty -Path $regPath -Name 'StartButtonSize' -Value 40 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'StartButtonSize' -Value 0 -PropertyType DWord -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'MenuStyle' -Value 'Win7' -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'SkinW7' -Value 'Metro' -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'SkinVariationW7' -Value 'Dark' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'SkipMetro' -Value 1 -PropertyType DWord -Force | Out-Null
 
 $exe = 'C:\\Program Files\\Open-Shell\\StartMenu.exe'
 if (Test-Path $exe) {
-  Start-Process -FilePath $exe -ErrorAction SilentlyContinue
+  Start-Process -FilePath $exe -ArgumentList '-nogui' -ErrorAction SilentlyContinue
 }
 `.trim();
 
