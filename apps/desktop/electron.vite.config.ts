@@ -5,6 +5,14 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin({ exclude: ['@krovex/shared'] })],
+    build: {
+      minify: 'esbuild',
+      sourcemap: false,
+    },
+    esbuild: {
+      drop: ['debugger'],
+      legalComments: 'none',
+    },
     resolve: {
       alias: {
         '@krovex/shared': resolve(__dirname, '../../packages/shared/src'),
@@ -13,6 +21,14 @@ export default defineConfig({
   },
   preload: {
     plugins: [externalizeDepsPlugin({ exclude: ['@krovex/shared'] })],
+    build: {
+      minify: 'esbuild',
+      sourcemap: false,
+    },
+    esbuild: {
+      drop: ['debugger'],
+      legalComments: 'none',
+    },
     resolve: {
       alias: {
         '@krovex/shared': resolve(__dirname, '../../packages/shared/src'),
@@ -20,6 +36,14 @@ export default defineConfig({
     },
   },
   renderer: {
+    build: {
+      minify: 'esbuild',
+      sourcemap: false,
+    },
+    esbuild: {
+      drop: ['debugger'],
+      legalComments: 'none',
+    },
     resolve: {
       alias: {
         '@': resolve(__dirname, 'src/renderer/src'),

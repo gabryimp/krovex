@@ -133,7 +133,7 @@ export function App() {
 
   useEffect(() => {
     const apiBase =
-      (import.meta.env?.['VITE_KROVEX_API_URL'] as string | undefined) ?? 'http://localhost:4000';
+      (import.meta.env?.['VITE_KROVEX_API_URL'] as string | undefined) ?? 'https://krovex-api.onrender.com';
     fetch(`${apiBase}/v1/public/banner`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
