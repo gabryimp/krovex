@@ -264,6 +264,7 @@ const bridge: KrovexBridge = {
       ipcRenderer.invoke('bios:open-system-tool', tool),
     restartPrintSpooler: (): Promise<{ ok: boolean; error?: string }> =>
       ipcRenderer.invoke('bios:restart-spooler'),
+    runDiagnostics: () => ipcRenderer.invoke('bios:run-diagnostics'),
   },
 };
 

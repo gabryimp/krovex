@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
+  Activity,
+  AlertTriangle,
   Bluetooth,
   BookOpenCheck,
   CheckCircle2,
   Cpu,
   ExternalLink,
+  HardDrive,
   Monitor,
   Network,
   Printer,
@@ -199,6 +202,31 @@ export function GuidePage() {
     }
   });
   const [spoolerBusy, setSpoolerBusy] = useState(false);
+  const [diagBusy, setDiagBusy] = useState(false);
+  const [diag, setDiag] = useState<{
+    wheaErrorCount7d: number | null;
+    disks: Array<{ name: string; health: string; mediaType: string; sizeGb: number; tempC: number | null }>;
+    netAdapters: Array<{ name: string; linkSpeed: string; isSlowEthernet: boolean }>;
+    checkedAt: string;
+    error?: string;
+  } | null>(null);
+
+  const handleRunDiagnostics = async () => {
+    setDiagBusy(true);
+    try {
+      const res = await window.krovex.bios.runDiagnostics();
+      setDiag(res);
+      if (res.error) {
+        toast(res.error, 'danger');
+      } else {
+        toast('Diagnostica hardware completata!', 'success');
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Errore diagnostica', 'danger');
+    } finally {
+      setDiagBusy(false);
+    }
+  };
 
   const allItems = useMemo(() => CHECKLIST_GROUPS.flatMap((g) => g.items), []);
   const doneCount = useMemo(
@@ -305,6 +333,117 @@ export function GuidePage() {
             )}
           />
         </div>
+      </Card>
+
+      {/* Real Hardware Diagnostics (WHEA / SSD / Ethernet) */}
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-kx-accent" />
+            <div>
+              <h2 className="text-sm font-bold text-white">
+                Diagnostica Reale (WHEA · SSD/NVMe · Link Ethernet)
+              </h2>
+              <p className="text-[11px] text-kx-muted">
+                Controlla errori hardware degli ultimi 7 giorni, salute/temperatura dischi e se la
+                LAN è bloccata a 100 Mbps.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => void handleRunDiagnostics()}
+            disabled={diagBusy}
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', diagBusy && 'animate-spin')} />
+            {diagBusy ? 'Scansione...' : 'Avvia Diagnostica'}
+          </Button>
+        </div>
+
+        {diag && (
+          <div className="mt-4 grid gap-3 md:grid-cols-3">
+            {/* WHEA */}
+            <div className="rounded-kx border border-kx-border bg-kx-bg/60 p-3">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-kx-subtle">
+                Errori WHEA (7 giorni)
+              </div>
+              <div
+                className={cn(
+                  'mt-1 font-mono text-lg font-bold',
+                  diag.wheaErrorCount7d === 0
+                    ? 'text-emerald-400'
+                    : diag.wheaErrorCount7d && diag.wheaErrorCount7d > 0
+                      ? 'text-amber-400'
+                      : 'text-white'
+                )}
+              >
+                {diag.wheaErrorCount7d ?? 'N/D'}
+              </div>
+              <p className="mt-0.5 text-[11px] text-kx-muted">
+                {diag.wheaErrorCount7d === 0
+                  ? 'Nessun errore hardware rilevato.'
+                  : diag.wheaErrorCount7d && diag.wheaErrorCount7d > 0
+                    ? 'Possibile instabilità XMP/EXPO/OC.'
+                    : 'Avvia come Admin per leggere gli eventi.'}
+              </p>
+            </div>
+
+            {/* Disks */}
+            <div className="rounded-kx border border-kx-border bg-kx-bg/60 p-3">
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-kx-subtle">
+                <HardDrive className="h-3 w-3 text-kx-accent" />
+                Salute SSD / Dischi
+              </div>
+              <div className="mt-1.5 space-y-1 text-[11px]">
+                {diag.disks.length === 0 ? (
+                  <span className="text-kx-muted">Nessun disco letto.</span>
+                ) : (
+                  diag.disks.map((d, i) => (
+                    <div key={i} className="flex items-center justify-between gap-2">
+                      <span className="truncate text-kx-text" title={d.name}>
+                        {d.name}
+                      </span>
+                      <span className="shrink-0 font-mono text-emerald-400">
+                        {d.health}
+                        {d.tempC ? ` · ${d.tempC}°C` : ''}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Ethernet */}
+            <div className="rounded-kx border border-kx-border bg-kx-bg/60 p-3">
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-kx-subtle">
+                <Network className="h-3 w-3 text-kx-accent" />
+                Link Rete Attivi
+              </div>
+              <div className="mt-1.5 space-y-1 text-[11px]">
+                {diag.netAdapters.length === 0 ? (
+                  <span className="text-kx-muted">Nessuna scheda attiva.</span>
+                ) : (
+                  diag.netAdapters.map((n, i) => (
+                    <div key={i} className="flex items-center justify-between gap-2">
+                      <span className="truncate text-kx-text">{n.name}</span>
+                      <span
+                        className={cn(
+                          'shrink-0 font-mono font-semibold',
+                          n.isSlowEthernet ? 'text-amber-400' : 'text-emerald-400'
+                        )}
+                      >
+                        {n.linkSpeed}
+                        {n.isSlowEthernet && ' '}
+                        {n.isSlowEthernet && <AlertTriangle className="inline h-3 w-3" />}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </Card>
 
       {/* 1-Click Windows Shortcuts */}

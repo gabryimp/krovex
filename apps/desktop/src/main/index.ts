@@ -10,7 +10,7 @@ import {
   shell,
   Tray,
 } from 'electron';
-import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'fs';
 import { basename, dirname, join } from 'path';
 import {
   BoostStartRequestSchema,
@@ -61,6 +61,20 @@ import {
   restartPrintSpooler,
   type SystemToolId,
 } from './biosService';
+import { runHardwareDiagnostics } from './diagnosticsService';
+
+function writeCrashLog(kind: string, err: unknown): void {
+  try {
+    const logPath = join(app.getPath('userData'), 'crash.log');
+    const detail = err instanceof Error ? err.stack ?? err.message : String(err);
+    appendFileSync(logPath, `[${new Date().toISOString()}] [${kind}] ${detail}\n`, 'utf8');
+  } catch {
+    // ignore crash log write failure
+  }
+}
+
+process.on('uncaughtException', (err) => writeCrashLog('uncaughtException', err));
+process.on('unhandledRejection', (err) => writeCrashLog('unhandledRejection', err));
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -929,6 +943,7 @@ function registerIpcHandlers(): void {
     return openWindowsSystemTool(tool as SystemToolId);
   });
   ipcMain.handle('bios:restart-spooler', () => restartPrintSpooler());
+  ipcMain.handle('bios:run-diagnostics', () => runHardwareDiagnostics());
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();

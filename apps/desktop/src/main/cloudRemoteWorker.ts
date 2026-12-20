@@ -70,12 +70,12 @@ export class CloudRemoteWorker {
           boostActive: this.getBoostActive(),
           fiveMReady: true,
         }),
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(20000),
       }).catch(() => {});
 
       const pollRes = await fetch(`${apiBase}/v1/remote/poll/${encodeURIComponent(licenseId)}`, {
         headers: authHeaders,
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(20000),
       });
       if (pollRes.ok) {
         const data = (await pollRes.json()) as {

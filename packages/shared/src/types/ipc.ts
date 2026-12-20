@@ -234,5 +234,22 @@ export interface KrovexBridge {
         | 'network'
     ) => Promise<{ ok: boolean; error?: string }>;
     restartPrintSpooler: () => Promise<{ ok: boolean; error?: string }>;
+    runDiagnostics: () => Promise<{
+      wheaErrorCount7d: number | null;
+      disks: Array<{
+        name: string;
+        health: string;
+        mediaType: string;
+        sizeGb: number;
+        tempC: number | null;
+      }>;
+      netAdapters: Array<{
+        name: string;
+        linkSpeed: string;
+        isSlowEthernet: boolean;
+      }>;
+      checkedAt: string;
+      error?: string;
+    }>;
   };
 }
