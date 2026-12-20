@@ -265,3 +265,69 @@ export async function createWindowsRestorePoint(): Promise<{ ok: boolean; error?
     };
   }
 }
+
+export type SystemToolId =
+  | 'device_manager'
+  | 'windows_update'
+  | 'bluetooth'
+  | 'printers'
+  | 'display'
+  | 'sound'
+  | 'network';
+
+const SYSTEM_TOOL_URIS: Record<Exclude<SystemToolId, 'device_manager'>, string> = {
+  windows_update: 'ms-settings:windowsupdate',
+  bluetooth: 'ms-settings:bluetooth',
+  printers: 'ms-settings:printers',
+  display: 'ms-settings:display',
+  sound: 'ms-settings:sound',
+  network: 'ms-settings:network-ethernet',
+};
+
+export async function openWindowsSystemTool(
+  tool: SystemToolId
+): Promise<{ ok: boolean; error?: string }> {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Disponibile solo su Windows.' };
+  }
+  try {
+    if (tool === 'device_manager') {
+      await execFileAsync('mmc.exe', ['devmgmt.msc'], { timeout: 5000, windowsHide: false }).catch(
+        () => {}
+      );
+      return { ok: true };
+    }
+    const uri = SYSTEM_TOOL_URIS[tool];
+    if (!uri) {
+      return { ok: false, error: 'Strumento non riconosciuto.' };
+    }
+    const { shell } = await import('electron');
+    await shell.openExternal(uri);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export async function restartPrintSpooler(): Promise<{ ok: boolean; error?: string }> {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Disponibile solo su Windows.' };
+  }
+  try {
+    await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'Restart-Service -Name Spooler -Force -ErrorAction Stop'],
+      { timeout: 15000, windowsHide: true }
+    );
+    return { ok: true };
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err);
+    const needsAdmin = /access is denied|accesso negato|cannot open|privilege/i.test(raw);
+    return {
+      ok: false,
+      error: needsAdmin
+        ? 'Servono privilegi di Amministratore per riavviare lo Spooler di stampa.'
+        : `Impossibile riavviare lo Spooler: ${raw.slice(0, 160)}`,
+    };
+  }
+}

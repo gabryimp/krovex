@@ -53,7 +53,14 @@ import {
 } from './cleanerService';
 import { OverlayWindowManager } from './services/overlayWindow';
 import { TrayPopoverManager, type TrayActionId } from './services/trayPopover';
-import { createWindowsRestorePoint, getBiosSystemInfo, rebootToBios } from './biosService';
+import {
+  createWindowsRestorePoint,
+  getBiosSystemInfo,
+  openWindowsSystemTool,
+  rebootToBios,
+  restartPrintSpooler,
+  type SystemToolId,
+} from './biosService';
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -902,10 +909,26 @@ function registerIpcHandlers(): void {
     return helperClient.resetInterruptDevice(instanceId.trim());
   });
 
-  // BIOS Guide (read-only detection + 1-click UEFI reboot + restore point)
+  // BIOS Guide (read-only detection + 1-click UEFI reboot + restore point + system tools)
   ipcMain.handle('bios:get-info', () => getBiosSystemInfo());
   ipcMain.handle('bios:reboot-uefi', () => rebootToBios());
   ipcMain.handle('bios:create-restore-point', () => createWindowsRestorePoint());
+  ipcMain.handle('bios:open-system-tool', (_event, tool: unknown) => {
+    const allowed: SystemToolId[] = [
+      'device_manager',
+      'windows_update',
+      'bluetooth',
+      'printers',
+      'display',
+      'sound',
+      'network',
+    ];
+    if (typeof tool !== 'string' || !allowed.includes(tool as SystemToolId)) {
+      return { ok: false, error: 'Strumento non valido.' };
+    }
+    return openWindowsSystemTool(tool as SystemToolId);
+  });
+  ipcMain.handle('bios:restart-spooler', () => restartPrintSpooler());
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();

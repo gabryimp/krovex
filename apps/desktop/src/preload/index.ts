@@ -251,6 +251,19 @@ const bridge: KrovexBridge = {
       ipcRenderer.invoke('bios:reboot-uefi'),
     createRestorePoint: (): Promise<{ ok: boolean; error?: string }> =>
       ipcRenderer.invoke('bios:create-restore-point'),
+    openSystemTool: (
+      tool:
+        | 'device_manager'
+        | 'windows_update'
+        | 'bluetooth'
+        | 'printers'
+        | 'display'
+        | 'sound'
+        | 'network'
+    ): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('bios:open-system-tool', tool),
+    restartPrintSpooler: (): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('bios:restart-spooler'),
   },
 };
 

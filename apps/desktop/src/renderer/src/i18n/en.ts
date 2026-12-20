@@ -9,6 +9,7 @@ export const en = {
     tweaks: 'Tweaks',
     tuning: 'Tuning',
     bios: 'BIOS Guide',
+    guide: 'Guide & Check',
     network: 'Network',
     route: 'Route',
     cleaner: 'Cleaner',

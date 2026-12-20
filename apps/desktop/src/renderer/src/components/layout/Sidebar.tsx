@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import {
   Activity,
+  BookOpenCheck,
   ChevronLeft,
   ChevronRight,
   Cpu,
@@ -36,6 +37,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'tweaks', icon: SlidersHorizontal, section: 'main' },
   { id: 'tuning', icon: Cpu, section: 'main' },
   { id: 'bios', icon: Microchip, section: 'main' },
+  { id: 'guide', icon: BookOpenCheck, section: 'main' },
   { id: 'network', icon: Network, section: 'main' },
   { id: 'route', icon: Waypoints, section: 'main' },
   { id: 'cleaner', icon: Trash2, section: 'main' },

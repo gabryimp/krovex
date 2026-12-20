@@ -223,5 +223,16 @@ export interface KrovexBridge {
     getInfo: () => Promise<BiosSystemInfo>;
     rebootToUefi: () => Promise<{ ok: boolean; error?: string }>;
     createRestorePoint: () => Promise<{ ok: boolean; error?: string }>;
+    openSystemTool: (
+      tool:
+        | 'device_manager'
+        | 'windows_update'
+        | 'bluetooth'
+        | 'printers'
+        | 'display'
+        | 'sound'
+        | 'network'
+    ) => Promise<{ ok: boolean; error?: string }>;
+    restartPrintSpooler: () => Promise<{ ok: boolean; error?: string }>;
   };
 }
