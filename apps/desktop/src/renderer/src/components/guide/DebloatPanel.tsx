@@ -59,19 +59,34 @@ export function DebloatPanel() {
     'vcredist',
   ]);
   const [installedNow, setInstalledNow] = useState<Record<string, boolean>>({});
+  const [taskbar, setTaskbar] = useState<{
+    style: 'default' | 'transparent' | 'glass' | 'opaque_dark';
+    alignment: 'center' | 'left';
+    cleanBar: boolean;
+    autoHide: boolean;
+    openShellInstalled: boolean;
+  }>({
+    style: 'default',
+    alignment: 'center',
+    cleanBar: false,
+    autoHide: false,
+    openShellInstalled: false,
+  });
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const scan = async () => {
     setLoading(true);
     try {
-      const [res, catalog] = await Promise.all([
+      const [res, catalog, tb] = await Promise.all([
         window.krovex.debloat.scan(),
         window.krovex.debloat.listInstallables(),
+        window.krovex.debloat.getTaskbarSettings(),
       ]);
       setApps(res.apps);
       setServices(res.services);
       setInstallables(catalog);
+      setTaskbar(tb);
       if (res.error) {
         toast(res.error, 'warning');
       }
@@ -79,6 +94,31 @@ export function DebloatPanel() {
       toast(err instanceof Error ? err.message : 'Errore scansione Debloat', 'danger');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleApplyTaskbar = async (
+    next: {
+      style: 'default' | 'transparent' | 'glass' | 'opaque_dark';
+      alignment: 'center' | 'left';
+      cleanBar: boolean;
+      autoHide: boolean;
+    },
+    label?: string
+  ) => {
+    setBusyId('__taskbar__');
+    setTaskbar((prev) => ({ ...prev, ...next }));
+    try {
+      const res = await window.krovex.debloat.applyTaskbarSettings(next);
+      if (res.ok) {
+        toast(label ?? res.message ?? 'Barra delle applicazioni aggiornata!', 'success');
+      } else {
+        toast(res.error ?? 'Impossibile aggiornare la barra.', 'danger');
+      }
+      const refreshed = await window.krovex.debloat.getTaskbarSettings();
+      setTaskbar(refreshed);
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -394,6 +434,129 @@ export function DebloatPanel() {
                 ? 'Ripristino...'
                 : 'Ripristina Start Windows'}
             </Button>
+          </div>
+        </div>
+
+        {/* Customizzazione Barra delle Applicazioni (Taskbar Gaming) */}
+        <div className="mt-4 border-t border-kx-border/70 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-xs font-bold text-white">Barra delle Applicazioni (Taskbar Gaming)</h3>
+                <Badge variant="neutral">Reversibile 1-Click</Badge>
+              </div>
+              <p className="mt-0.5 text-[11px] text-kx-muted">
+                Personalizza trasparenza/vetro scuro Krovex, allineamento icone, pulizia barra e auto-hide.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busyId !== null}
+              onClick={() =>
+                void handleApplyTaskbar(
+                  { style: 'default', alignment: 'center', cleanBar: false, autoHide: false },
+                  'Barra delle applicazioni ripristinata ai valori predefiniti Windows!'
+                )
+              }
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Ripristina Barra
+            </Button>
+          </div>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {/* Stile Barra */}
+            <div className="rounded-kx border border-kx-border bg-kx-bg/60 p-3">
+              <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-kx-subtle">
+                Stile Barra {!taskbar.openShellInstalled && '(richiede Krovex Start)'}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'default', label: 'Predefinita' },
+                    { id: 'transparent', label: 'Trasparente' },
+                    { id: 'glass', label: 'Vetro Krovex' },
+                    { id: 'opaque_dark', label: 'Opaca Dark' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={busyId !== null}
+                    onClick={() =>
+                      void handleApplyTaskbar({ ...taskbar, style: opt.id })
+                    }
+                    className={`rounded-kx border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      taskbar.style === opt.id
+                        ? 'border-kx-accent bg-kx-accent text-white'
+                        : 'border-kx-border bg-kx-surface text-kx-muted hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Allineamento + Opzioni Rapide */}
+            <div className="rounded-kx border border-kx-border bg-kx-bg/60 p-3">
+              <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-kx-subtle">
+                Allineamento & Pulizia
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'center', label: 'Icone Centrate' },
+                    { id: 'left', label: 'Icone a Sinistra' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={busyId !== null}
+                    onClick={() =>
+                      void handleApplyTaskbar({ ...taskbar, alignment: opt.id })
+                    }
+                    className={`rounded-kx border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      taskbar.alignment === opt.id
+                        ? 'border-kx-accent bg-kx-accent text-white'
+                        : 'border-kx-border bg-kx-surface text-kx-muted hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={busyId !== null}
+                  onClick={() =>
+                    void handleApplyTaskbar({ ...taskbar, cleanBar: !taskbar.cleanBar })
+                  }
+                  className={`rounded-kx border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    taskbar.cleanBar
+                      ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300'
+                      : 'border-kx-border bg-kx-surface text-kx-muted hover:text-white'
+                  }`}
+                >
+                  {taskbar.cleanBar ? '✓ Barra Pulita' : 'Barra Pulita'}
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId !== null}
+                  onClick={() =>
+                    void handleApplyTaskbar({ ...taskbar, autoHide: !taskbar.autoHide })
+                  }
+                  className={`rounded-kx border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    taskbar.autoHide
+                      ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300'
+                      : 'border-kx-border bg-kx-surface text-kx-muted hover:text-white'
+                  }`}
+                >
+                  {taskbar.autoHide ? '✓ Auto-Hide' : 'Auto-Hide'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </Card>

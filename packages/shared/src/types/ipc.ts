@@ -299,5 +299,18 @@ export interface KrovexBridge {
     installItem: (itemId: string) => Promise<{ ok: boolean; message?: string; error?: string }>;
     installKrovexStart: () => Promise<{ ok: boolean; message?: string; error?: string }>;
     uninstallKrovexStart: () => Promise<{ ok: boolean; message?: string; error?: string }>;
+    getTaskbarSettings: () => Promise<{
+      style: 'default' | 'transparent' | 'glass' | 'opaque_dark';
+      alignment: 'center' | 'left';
+      cleanBar: boolean;
+      autoHide: boolean;
+      openShellInstalled: boolean;
+    }>;
+    applyTaskbarSettings: (cfg: {
+      style: 'default' | 'transparent' | 'glass' | 'opaque_dark';
+      alignment: 'center' | 'left';
+      cleanBar: boolean;
+      autoHide: boolean;
+    }) => Promise<{ ok: boolean; message?: string; error?: string }>;
   };
 }

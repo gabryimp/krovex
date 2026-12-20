@@ -290,6 +290,14 @@ const bridge: KrovexBridge = {
       ipcRenderer.invoke('debloat:install-krovex-start'),
     uninstallKrovexStart: (): Promise<{ ok: boolean; message?: string; error?: string }> =>
       ipcRenderer.invoke('debloat:uninstall-krovex-start'),
+    getTaskbarSettings: () => ipcRenderer.invoke('debloat:get-taskbar'),
+    applyTaskbarSettings: (cfg: {
+      style: 'default' | 'transparent' | 'glass' | 'opaque_dark';
+      alignment: 'center' | 'left';
+      cleanBar: boolean;
+      autoHide: boolean;
+    }): Promise<{ ok: boolean; message?: string; error?: string }> =>
+      ipcRenderer.invoke('debloat:apply-taskbar', cfg),
   },
 };
 

@@ -795,3 +795,175 @@ Remove-Item -Path $sprite,$skin -Force -ErrorAction SilentlyContinue
     };
   }
 }
+
+export type TaskbarStyleMode = 'default' | 'transparent' | 'glass' | 'opaque_dark';
+
+export interface TaskbarSettingsState {
+  style: TaskbarStyleMode;
+  alignment: 'center' | 'left';
+  cleanBar: boolean;
+  autoHide: boolean;
+  openShellInstalled: boolean;
+}
+
+export async function getTaskbarSettings(): Promise<TaskbarSettingsState> {
+  const openShellInstalled = existsSync('C:\\Program Files\\Open-Shell\\StartMenu.exe');
+  if (process.platform !== 'win32') {
+    return { style: 'default', alignment: 'center', cleanBar: false, autoHide: false, openShellInstalled };
+  }
+
+  const ps = `
+$adv = Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced' -ErrorAction SilentlyContinue
+$srch = Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search' -ErrorAction SilentlyContinue
+$os = Get-ItemProperty 'HKCU:\\Software\\OpenShell\\StartMenu\\Settings' -ErrorAction SilentlyContinue
+$stuck = Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StuckRects3' -Name Settings -ErrorAction SilentlyContinue
+
+$al = if ($null -ne $adv.TaskbarAl -and [int]$adv.TaskbarAl -eq 0) { 'left' } else { 'center' }
+$clean = (
+  ($null -ne $srch.SearchboxTaskbarMode -and [int]$srch.SearchboxTaskbarMode -eq 0) -and
+  ($null -ne $adv.ShowTaskViewButton -and [int]$adv.ShowTaskViewButton -eq 0)
+)
+$autoHide = $false
+if ($null -ne $stuck -and $null -ne $stuck.Settings -and $stuck.Settings.Length -gt 8) {
+  $autoHide = (([int]$stuck.Settings[8]) -band 1) -eq 1
+}
+
+$style = 'default'
+if ($null -ne $os -and [int]$os.CustomTaskbar -eq 1) {
+  $look = [string]$os.TaskbarLook
+  if ($look -eq 'Transparent') { $style = 'transparent' }
+  elseif ($look -eq 'Glass') { $style = 'glass' }
+  elseif ($look -eq 'Opaque') { $style = 'opaque_dark' }
+}
+
+[PSCustomObject]@{ style = $style; alignment = $al; cleanBar = $clean; autoHide = $autoHide } | ConvertTo-Json -Compress
+`.trim();
+
+  try {
+    const { stdout } = await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', ps],
+      { timeout: 6000, windowsHide: true }
+    );
+    const parsed = JSON.parse(stdout.trim()) as Partial<TaskbarSettingsState>;
+    return {
+      style:
+        parsed.style === 'transparent' || parsed.style === 'glass' || parsed.style === 'opaque_dark'
+          ? parsed.style
+          : 'default',
+      alignment: parsed.alignment === 'left' ? 'left' : 'center',
+      cleanBar: Boolean(parsed.cleanBar),
+      autoHide: Boolean(parsed.autoHide),
+      openShellInstalled,
+    };
+  } catch {
+    return { style: 'default', alignment: 'center', cleanBar: false, autoHide: false, openShellInstalled };
+  }
+}
+
+export async function applyTaskbarSettings(cfg: {
+  style: TaskbarStyleMode;
+  alignment: 'center' | 'left';
+  cleanBar: boolean;
+  autoHide: boolean;
+}): Promise<{ ok: boolean; message?: string; error?: string }> {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Disponibile solo su Windows.' };
+  }
+
+  const openShellInstalled = existsSync('C:\\Program Files\\Open-Shell\\StartMenu.exe');
+  const alVal = cfg.alignment === 'left' ? 0 : 1;
+  const searchVal = cfg.cleanBar ? 0 : 1;
+  const taskViewVal = cfg.cleanBar ? 0 : 1;
+  const widgetsVal = cfg.cleanBar ? 0 : 1;
+  const copilotVal = cfg.cleanBar ? 0 : 1;
+  const customTaskbar = cfg.style === 'default' ? 0 : 1;
+  const taskbarLook =
+    cfg.style === 'transparent' ? 'Transparent' : cfg.style === 'glass' ? 'Glass' : 'Opaque';
+  const taskbarOpacity = cfg.style === 'transparent' ? 0 : cfg.style === 'glass' ? 68 : 100;
+  const autoHideFlag = cfg.autoHide ? 1 : 0;
+
+  const ps = `
+$ErrorActionPreference = 'Stop'
+
+# 1. Windows 11 native Taskbar alignment + clean items (instant)
+$advPath = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced'
+$srchPath = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search'
+New-Item -Path $advPath -Force | Out-Null
+New-Item -Path $srchPath -Force | Out-Null
+New-ItemProperty -Path $advPath -Name 'TaskbarAl' -Value ${alVal} -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $srchPath -Name 'SearchboxTaskbarMode' -Value ${searchVal} -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $advPath -Name 'ShowTaskViewButton' -Value ${taskViewVal} -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $advPath -Name 'TaskbarDa' -Value ${widgetsVal} -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $advPath -Name 'ShowCopilotButton' -Value ${copilotVal} -PropertyType DWord -Force | Out-Null
+
+# 2. Taskbar Auto-Hide (StuckRects3 + SHAppBarMessage ABM_SETSTATE)
+$stuckPath = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StuckRects3'
+$stuck = Get-ItemProperty -Path $stuckPath -Name 'Settings' -ErrorAction SilentlyContinue
+if ($null -ne $stuck -and $null -ne $stuck.Settings -and $stuck.Settings.Length -gt 8) {
+  [byte[]]$bytes = $stuck.Settings
+  if (${autoHideFlag} -eq 1) { $bytes[8] = ($bytes[8] -bor 1) } else { $bytes[8] = ($bytes[8] -band 0xFE) }
+  Set-ItemProperty -Path $stuckPath -Name 'Settings' -Value $bytes -Force
+}
+
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class KxAppBar {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct APPBARDATA {
+    public int cbSize;
+    public IntPtr hWnd;
+    public uint uCallbackMessage;
+    public uint uEdge;
+    public int left, top, right, bottom;
+    public int lParam;
+  }
+  [DllImport("shell32.dll")]
+  public static extern uint SHAppBarMessage(uint dwMessage, ref APPBARDATA pData);
+}
+"@ -ErrorAction SilentlyContinue
+try {
+  $abd = New-Object KxAppBar+APPBARDATA
+  $abd.cbSize = [Runtime.InteropServices.Marshal]::SizeOf($abd)
+  $abd.lParam = ${autoHideFlag}
+  [KxAppBar]::SHAppBarMessage(0x0000000A, [ref]$abd) | Out-Null
+} catch {}
+
+# 3. Open-Shell CustomTaskbar (Transparent / Krovex Glass / Opaque Dark / Default)
+$osReg = 'HKCU:\\Software\\OpenShell\\StartMenu\\Settings'
+New-Item -Path $osReg -Force | Out-Null
+New-ItemProperty -Path $osReg -Name 'CustomTaskbar' -Value ${customTaskbar} -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $osReg -Name 'TaskbarLook' -Value '${taskbarLook}' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $osReg -Name 'TaskbarOpacity' -Value ${taskbarOpacity} -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $osReg -Name 'TaskbarColor' -Value 0x120C0A -PropertyType DWord -Force | Out-Null
+
+$exe = 'C:\\Program Files\\Open-Shell\\StartMenu.exe'
+if (Test-Path $exe) {
+  Stop-Process -Name 'StartMenu' -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Milliseconds 300
+  Start-Process -FilePath $exe -ArgumentList '-nogui' -ErrorAction SilentlyContinue
+}
+`.trim();
+
+  try {
+    await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps],
+      { timeout: 25000, windowsHide: true }
+    );
+    const note =
+      cfg.style !== 'default' && !openShellInstalled
+        ? ' (Installa prima Krovex Start Menu qui sopra per attivare Trasparente/Vetro!)'
+        : '';
+    return {
+      ok: true,
+      message: `Barra delle applicazioni aggiornata!${note}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message.slice(0, 180) : String(err),
+    };
+  }
+}

@@ -66,6 +66,8 @@ import {
 } from './biosService';
 import { runHardwareDiagnostics } from './diagnosticsService';
 import {
+  applyTaskbarSettings,
+  getTaskbarSettings,
   installKrovexStartMenu,
   installSoftwareItem,
   listInstallableSoftware,
@@ -73,6 +75,7 @@ import {
   scanDebloatStatus,
   setDebloatServiceState,
   uninstallKrovexStartMenu,
+  type TaskbarSettingsState,
 } from './debloatService';
 
 const isShowcaseMode =
@@ -84,6 +87,7 @@ const showcaseStartupOverrides = new Map<string, boolean>();
 const showcaseRemovedBloat = new Set<string>();
 const showcaseDisabledServices = new Map<string, boolean>();
 const showcaseInstalledApps = new Set<string>();
+let showcaseTaskbarState: TaskbarSettingsState | null = null;
 let showcaseFanCurve: FanCurveConfig | null = null;
 let showcaseBoostStatus: BoostStatus = {
   active: false,
@@ -1326,6 +1330,38 @@ function registerIpcHandlers(): void {
       return { ok: true };
     }
     return uninstallKrovexStartMenu();
+  });
+  ipcMain.handle('debloat:get-taskbar', async () => {
+    if (isShowcaseMode && showcaseTaskbarState) return showcaseTaskbarState;
+    return getTaskbarSettings();
+  });
+  ipcMain.handle('debloat:apply-taskbar', async (_event, rawCfg: unknown) => {
+    assertAuthorized();
+    const cfg = rawCfg as {
+      style?: string;
+      alignment?: string;
+      cleanBar?: boolean;
+      autoHide?: boolean;
+    };
+    const style =
+      cfg?.style === 'transparent' || cfg?.style === 'glass' || cfg?.style === 'opaque_dark'
+        ? cfg.style
+        : 'default';
+    const alignment = cfg?.alignment === 'left' ? 'left' : 'center';
+    const cleanBar = Boolean(cfg?.cleanBar);
+    const autoHide = Boolean(cfg?.autoHide);
+    if (isShowcaseMode) {
+      await showcaseDelay(220);
+      showcaseTaskbarState = {
+        style,
+        alignment,
+        cleanBar,
+        autoHide,
+        openShellInstalled: true,
+      };
+      return { ok: true, message: '[SHOWCASE] Barra delle applicazioni aggiornata (dry-run)' };
+    }
+    return applyTaskbarSettings({ style, alignment, cleanBar, autoHide });
   });
 }
 
