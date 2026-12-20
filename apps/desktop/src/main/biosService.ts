@@ -273,15 +273,39 @@ export type SystemToolId =
   | 'printers'
   | 'display'
   | 'sound'
-  | 'network';
+  | 'network'
+  | 'control_panel'
+  | 'legacy_sound'
+  | 'legacy_network'
+  | 'legacy_mouse'
+  | 'legacy_power'
+  | 'legacy_programs'
+  | 'legacy_system'
+  | 'legacy_restore'
+  | 'legacy_firewall'
+  | 'legacy_compmgmt';
 
-const SYSTEM_TOOL_URIS: Record<Exclude<SystemToolId, 'device_manager'>, string> = {
+const SYSTEM_TOOL_URIS: Partial<Record<SystemToolId, string>> = {
   windows_update: 'ms-settings:windowsupdate',
   bluetooth: 'ms-settings:bluetooth',
   printers: 'ms-settings:printers',
   display: 'ms-settings:display',
   sound: 'ms-settings:sound',
   network: 'ms-settings:network-ethernet',
+};
+
+const LEGACY_PANEL_COMMANDS: Partial<Record<SystemToolId, [string, string[]]>> = {
+  device_manager: ['mmc.exe', ['devmgmt.msc']],
+  control_panel: ['control.exe', []],
+  legacy_sound: ['control.exe', ['mmsys.cpl']],
+  legacy_network: ['control.exe', ['ncpa.cpl']],
+  legacy_mouse: ['control.exe', ['main.cpl']],
+  legacy_power: ['control.exe', ['powercfg.cpl']],
+  legacy_programs: ['control.exe', ['appwiz.cpl']],
+  legacy_system: ['control.exe', ['sysdm.cpl']],
+  legacy_restore: ['rstrui.exe', []],
+  legacy_firewall: ['mmc.exe', ['wf.msc']],
+  legacy_compmgmt: ['mmc.exe', ['compmgmt.msc']],
 };
 
 export async function openWindowsSystemTool(
@@ -291,8 +315,9 @@ export async function openWindowsSystemTool(
     return { ok: false, error: 'Disponibile solo su Windows.' };
   }
   try {
-    if (tool === 'device_manager') {
-      await execFileAsync('mmc.exe', ['devmgmt.msc'], { timeout: 5000, windowsHide: false }).catch(
+    const legacyCmd = LEGACY_PANEL_COMMANDS[tool];
+    if (legacyCmd) {
+      void execFileAsync(legacyCmd[0], legacyCmd[1], { timeout: 5000, windowsHide: false }).catch(
         () => {}
       );
       return { ok: true };

@@ -1,4 +1,6 @@
 import { execFile } from 'child_process';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
@@ -54,6 +56,7 @@ const DEBLOAT_APPS: readonly AppDef[] = [
   { id: 'paint3d', name: 'Paint 3D', recommendation: 'Rimuovi', patterns: ['Microsoft.MSPaint'] },
   { id: 'mixed_reality', name: 'Mixed Reality Portal', recommendation: 'Rimuovi', patterns: ['Microsoft.MixedReality.Portal'] },
   { id: 'm365_copilot', name: 'Microsoft 365 Copilot', recommendation: 'Facoltativo', patterns: ['Microsoft.MicrosoftOfficeHub', 'Microsoft.Copilot'] },
+  { id: 'onedrive', name: 'Microsoft OneDrive (Sync Cloud)', recommendation: 'Facoltativo', patterns: ['__ONEDRIVE__'] },
   { id: 'solitaire', name: 'Solitario Microsoft', recommendation: 'Rimuovi', patterns: ['Microsoft.MicrosoftSolitaireCollection'] },
 ];
 
@@ -133,14 +136,22 @@ foreach ($sn in @(${svcListPs})) {
     const pkgSet = new Set((parsed.packages ?? []).map((p) => p.toLowerCase()));
     const svcMap = parsed.services ?? {};
 
+    const oneDriveInstalled =
+      existsSync(join(process.env['LOCALAPPDATA'] ?? '', 'Microsoft', 'OneDrive', 'OneDrive.exe')) ||
+      existsSync('C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe') ||
+      existsSync('C:\\Program Files (x86)\\Microsoft OneDrive\\OneDrive.exe');
+
     const apps: DebloatAppStatus[] = DEBLOAT_APPS.map((a) => {
-      const installed = a.patterns.some((pat) => {
-        const lower = pat.toLowerCase();
-        for (const p of pkgSet) {
-          if (p === lower || p.includes(lower)) return true;
-        }
-        return false;
-      });
+      const installed =
+        a.id === 'onedrive'
+          ? oneDriveInstalled
+          : a.patterns.some((pat) => {
+              const lower = pat.toLowerCase();
+              for (const p of pkgSet) {
+                if (p === lower || p.includes(lower)) return true;
+              }
+              return false;
+            });
       return {
         id: a.id,
         name: a.name,
@@ -209,6 +220,29 @@ export async function removeBloatApp(appId: string): Promise<{ ok: boolean; erro
   const spec = DEBLOAT_APPS.find((a) => a.id === appId);
   if (!spec) {
     return { ok: false, error: 'Applicazione non valida.' };
+  }
+
+  if (appId === 'onedrive') {
+    const winDir = process.env['WINDIR'] ?? 'C:\\Windows';
+    const setup64 = join(winDir, 'SysWOW64', 'OneDriveSetup.exe');
+    const setup32 = join(winDir, 'System32', 'OneDriveSetup.exe');
+    const setupPath = existsSync(setup64) ? setup64 : existsSync(setup32) ? setup32 : null;
+    if (!setupPath) {
+      return { ok: false, error: 'OneDriveSetup.exe non trovato su questo PC.' };
+    }
+    try {
+      await execFileAsync('taskkill.exe', ['/f', '/im', 'OneDrive.exe'], {
+        timeout: 5000,
+        windowsHide: true,
+      }).catch(() => {});
+      await execFileAsync(setupPath, ['/uninstall'], { timeout: 60000, windowsHide: true });
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message.slice(0, 180) : String(err),
+      };
+    }
   }
 
   const cmds = spec.patterns

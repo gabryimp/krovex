@@ -260,6 +260,16 @@ const bridge: KrovexBridge = {
         | 'display'
         | 'sound'
         | 'network'
+        | 'control_panel'
+        | 'legacy_sound'
+        | 'legacy_network'
+        | 'legacy_mouse'
+        | 'legacy_power'
+        | 'legacy_programs'
+        | 'legacy_system'
+        | 'legacy_restore'
+        | 'legacy_firewall'
+        | 'legacy_compmgmt'
     ): Promise<{ ok: boolean; error?: string }> =>
       ipcRenderer.invoke('bios:open-system-tool', tool),
     restartPrintSpooler: (): Promise<{ ok: boolean; error?: string }> =>

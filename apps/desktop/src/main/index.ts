@@ -943,6 +943,16 @@ function registerIpcHandlers(): void {
       'display',
       'sound',
       'network',
+      'control_panel',
+      'legacy_sound',
+      'legacy_network',
+      'legacy_mouse',
+      'legacy_power',
+      'legacy_programs',
+      'legacy_system',
+      'legacy_restore',
+      'legacy_firewall',
+      'legacy_compmgmt',
     ];
     if (typeof tool !== 'string' || !allowed.includes(tool as SystemToolId)) {
       return { ok: false, error: 'Strumento non valido.' };

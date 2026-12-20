@@ -29,7 +29,17 @@ type SystemToolId =
   | 'printers'
   | 'display'
   | 'sound'
-  | 'network';
+  | 'network'
+  | 'control_panel'
+  | 'legacy_sound'
+  | 'legacy_network'
+  | 'legacy_mouse'
+  | 'legacy_power'
+  | 'legacy_programs'
+  | 'legacy_system'
+  | 'legacy_restore'
+  | 'legacy_firewall'
+  | 'legacy_compmgmt';
 
 interface ChecklistItem {
   id: string;
@@ -193,6 +203,19 @@ const QUICK_TOOLS: Array<{ id: SystemToolId; label: string; icon: typeof Wrench 
   { id: 'display', label: 'Impostazioni Schermo', icon: Monitor },
   { id: 'sound', label: 'Audio', icon: Volume2 },
   { id: 'network', label: 'Rete Ethernet', icon: Network },
+];
+
+const LEGACY_PANELS: Array<{ id: SystemToolId; label: string; cmd: string }> = [
+  { id: 'legacy_sound', label: 'Audio Classico', cmd: 'mmsys.cpl' },
+  { id: 'legacy_network', label: 'Connessioni di Rete', cmd: 'ncpa.cpl' },
+  { id: 'legacy_mouse', label: 'Proprietà Mouse', cmd: 'main.cpl' },
+  { id: 'legacy_power', label: 'Risparmio Energia', cmd: 'powercfg.cpl' },
+  { id: 'legacy_programs', label: 'Programmi e Funzionalità', cmd: 'appwiz.cpl' },
+  { id: 'legacy_system', label: 'Proprietà di Sistema', cmd: 'sysdm.cpl' },
+  { id: 'legacy_restore', label: 'Ripristino Sistema', cmd: 'rstrui.exe' },
+  { id: 'legacy_firewall', label: 'Windows Firewall', cmd: 'wf.msc' },
+  { id: 'legacy_compmgmt', label: 'Gestione Computer', cmd: 'compmgmt.msc' },
+  { id: 'control_panel', label: 'Pannello di Controllo', cmd: 'control.exe' },
 ];
 
 export function GuidePage() {
@@ -506,6 +529,25 @@ export function GuidePage() {
               </button>
             );
           })}
+        </div>
+
+        <div className="mt-4 border-t border-kx-border/70 pt-3">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-kx-subtle">
+            Pannelli Classici di Windows (Legacy)
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {LEGACY_PANELS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => void openTool(p.id)}
+                className="flex flex-col items-start rounded-kx border border-kx-border bg-kx-bg/60 px-2.5 py-2 text-left transition-colors hover:border-kx-accent/45 hover:bg-kx-surface-hover"
+              >
+                <span className="text-[11px] font-semibold text-white">{p.label}</span>
+                <span className="font-mono text-[10px] text-kx-subtle">{p.cmd}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </Card>
 

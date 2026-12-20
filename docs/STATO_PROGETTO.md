@@ -57,7 +57,7 @@
 
 - **Codice & Git:** tutto committato e pushato su `origin/main` (cartella pulita).
 - **Installer Windows finale:** `apps/desktop/dist-installer/Krovex-Setup-0.1.0.exe` (`98,070,104` byte), firmato localmente come `CN=Krovex Di Gabriele Impalà` (self-signed per test).
-- **SHA-256 attuale:** `3789D750F25392E44C0AA9B9D88AD151A2C2A0B404B781E642B2F5C75A1FA595`
+- **SHA-256 attuale:** `8BF5995D30A81CA129977CE8FD07043E4F5E3E47E81E227B879EF5412F071396`
 - **Hosting attualmente SPENTO / IN PAUSA (come richiesto per il mese di test):**
   - **Vercel (`krovex`):** in pausa (`live: false`).
   - **Render (`krovex-api`):** sospeso / offline (`503`).

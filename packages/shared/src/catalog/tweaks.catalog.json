@@ -2592,5 +2592,118 @@
         "value": "0"
       }
     ]
+  },
+  {
+    "id": "priv.disable_start_recommendations",
+    "category": "privacy",
+    "title": "Disable Start Menu Recommendations (Win 11)",
+    "description": "Removes sponsored app suggestions and recommended tips from the Windows 11 Start Menu.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 22000,
+    "notes": "Reversible via DPAPI backup.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "Start_IrisRecommendations",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.numlock_on_startup",
+    "category": "performance",
+    "title": "Enable Num Lock on Startup",
+    "description": "Automatically keeps Num Lock turned on whenever Windows starts.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Reversible via DPAPI backup.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Keyboard",
+        "name": "InitialKeyboardIndicators",
+        "valueType": "STRING",
+        "value": "2"
+      }
+    ]
+  },
+  {
+    "id": "perf.show_hidden_files",
+    "category": "performance",
+    "title": "Show Hidden Files in File Explorer",
+    "description": "Displays hidden folders like AppData in File Explorer for faster game config and cache access.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Reversible via DPAPI backup.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "Hidden",
+        "valueType": "DWORD",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "perf.taskbar_align_left",
+    "category": "performance",
+    "title": "Align Taskbar Icons Left (Win 11)",
+    "description": "Moves Windows 11 taskbar icons to the classic left alignment.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 22000,
+    "notes": "Reversible via DPAPI backup.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarAl",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "priv.hide_taskbar_search_taskview",
+    "category": "privacy",
+    "title": "Hide Taskbar Search & Task View Buttons",
+    "description": "Removes the Search box and Task View button from the Windows taskbar for a cleaner desktop.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Reversible via DPAPI backup.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+        "name": "SearchboxTaskbarMode",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ShowTaskViewButton",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
   }
 ]

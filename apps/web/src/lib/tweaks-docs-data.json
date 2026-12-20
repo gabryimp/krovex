@@ -1498,5 +1498,80 @@
     "stepTypes": [
       "nic_registry"
     ]
+  },
+  {
+    "id": "priv.disable_start_recommendations",
+    "title": "Disable Start Menu Recommendations (Win 11)",
+    "category": "privacy",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 22000,
+    "description": "Removes sponsored app suggestions and recommended tips from the Windows 11 Start Menu.",
+    "notes": "Reversible via DPAPI backup.",
+    "stepCount": 1,
+    "stepTypes": [
+      "registry"
+    ]
+  },
+  {
+    "id": "perf.numlock_on_startup",
+    "title": "Enable Num Lock on Startup",
+    "category": "performance",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "description": "Automatically keeps Num Lock turned on whenever Windows starts.",
+    "notes": "Reversible via DPAPI backup.",
+    "stepCount": 1,
+    "stepTypes": [
+      "registry"
+    ]
+  },
+  {
+    "id": "perf.show_hidden_files",
+    "title": "Show Hidden Files in File Explorer",
+    "category": "performance",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "description": "Displays hidden folders like AppData in File Explorer for faster game config and cache access.",
+    "notes": "Reversible via DPAPI backup.",
+    "stepCount": 1,
+    "stepTypes": [
+      "registry"
+    ]
+  },
+  {
+    "id": "perf.taskbar_align_left",
+    "title": "Align Taskbar Icons Left (Win 11)",
+    "category": "performance",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 22000,
+    "description": "Moves Windows 11 taskbar icons to the classic left alignment.",
+    "notes": "Reversible via DPAPI backup.",
+    "stepCount": 1,
+    "stepTypes": [
+      "registry"
+    ]
+  },
+  {
+    "id": "priv.hide_taskbar_search_taskview",
+    "title": "Hide Taskbar Search & Task View Buttons",
+    "category": "privacy",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "description": "Removes the Search box and Task View button from the Windows taskbar for a cleaner desktop.",
+    "notes": "Reversible via DPAPI backup.",
+    "stepCount": 2,
+    "stepTypes": [
+      "registry"
+    ]
   }
 ]

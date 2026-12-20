@@ -21,7 +21,7 @@ const API_URL = process.env['NEXT_PUBLIC_API_URL'] ?? 'https://krovex-api.onrend
 const SESSION_KEY = 'krovex_web_session_token';
 const INSTALLER_FILENAME = 'Krovex-Setup-0.1.0.exe';
 const INSTALLER_SIZE = '93.49 MB';
-const INSTALLER_SHA256 = '3789D750F25392E44C0AA9B9D88AD151A2C2A0B404B781E642B2F5C75A1FA595';
+const INSTALLER_SHA256 = '8BF5995D30A81CA129977CE8FD07043E4F5E3E47E81E227B879EF5412F071396';
 
 interface PublicBanner {
   latestVersion: string;
