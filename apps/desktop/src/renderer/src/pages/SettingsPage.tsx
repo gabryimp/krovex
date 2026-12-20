@@ -5,12 +5,17 @@ import {
   ClipboardCheck,
   Copy,
   ExternalLink,
+  FileText,
   Globe,
+  History,
   Monitor,
   Palette,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Smartphone,
+  Wifi,
+  Wrench,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Language } from '@krovex/shared';
@@ -97,6 +102,7 @@ export function SettingsPage() {
   const [exportingDiag, setExportingDiag] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [overlayVisible, setOverlayVisible] = useState(false);
+  const [troubleBusy, setTroubleBusy] = useState<string | null>(null);
 
   useEffect(() => {
     void window.krovex?.overlay?.getStatus().then((r) => setOverlayVisible(r.visible)).catch(() => {});
@@ -202,6 +208,17 @@ export function SettingsPage() {
   const handleChange = async (patch: Parameters<typeof updateSettings>[0]) => {
     await updateSettings(patch);
     toast(t('settings.saved'), 'success');
+  };
+
+  const runTroubleshoot = async (id: string, fn: () => Promise<void>) => {
+    setTroubleBusy(id);
+    try {
+      await fn();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Operazione non riuscita.', 'danger');
+    } finally {
+      setTroubleBusy(null);
+    }
   };
 
   return (
@@ -436,6 +453,283 @@ export function SettingsPage() {
               />
             </div>
           )}
+        </div>
+      </Card>
+
+      {/* Sicurezza, Punto di Ripristino & Centro Troubleshoot (1-Click) */}
+      <Card className="space-y-4 border-emerald-500/30 bg-kx-surface p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-emerald-400" />
+              <h2 className="text-sm font-semibold text-kx-text">
+                {isIt
+                  ? 'Sicurezza, Punto di Ripristino & Troubleshoot'
+                  : 'Safety, Restore Point & Troubleshoot Center'}
+              </h2>
+            </div>
+            <p className="text-xs text-kx-muted">
+              {isIt
+                ? 'Tutti i 105 tweak creano backup cifrati DPAPI e un Punto di Ripristino Windows. Se hai un problema di rete, barra, FiveM o sistema, risolvi tutto qui in 1 click.'
+                : 'All 105 tweaks create DPAPI-encrypted backups and a Windows Restore Point. Fix network, taskbar, FiveM, or system issues here in 1 click.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              loading={troubleBusy === 'restore_point'}
+              disabled={troubleBusy !== null && troubleBusy !== 'restore_point'}
+              onClick={() =>
+                void runTroubleshoot('restore_point', async () => {
+                  const res = await window.krovex?.bios.createRestorePoint();
+                  if (res?.ok) {
+                    toast(
+                      isIt
+                        ? 'Punto di ripristino Windows creato con successo!'
+                        : 'Windows Restore Point created successfully!',
+                      'success'
+                    );
+                  } else {
+                    toast(res?.error ?? 'Impossibile creare il punto di ripristino.', 'danger');
+                  }
+                })
+              }
+            >
+              <History className="h-3.5 w-3.5" />
+              {isIt ? 'Crea Punto di Ripristino' : 'Create Restore Point'}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={troubleBusy !== null}
+              onClick={() => void window.krovex?.bios.openSystemTool('legacy_restore')}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              {isIt ? 'Apri Ripristino Windows' : 'Open Windows Restore'}
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={troubleBusy !== null}
+            onClick={() =>
+              void runTroubleshoot('restore_tweaks', async () => {
+                await window.krovex?.tweaks.restoreAll();
+                toast(
+                  isIt
+                    ? 'Tutti i tweak sono stati ripristinati ai valori originali Windows!'
+                    : 'All tweaks restored to Windows defaults!',
+                  'success'
+                );
+              })
+            }
+            className="flex items-start gap-3 rounded-kx border border-kx-border bg-kx-bg/70 p-3 text-left transition-colors hover:border-kx-accent/60 hover:bg-kx-surface-hover disabled:opacity-50"
+          >
+            <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-kx-accent" />
+            <div>
+              <p className="text-xs font-semibold text-kx-text">
+                {troubleBusy === 'restore_tweaks'
+                  ? 'Ripristino in corso...'
+                  : isIt
+                    ? 'Ripristina tutti i 105 Tweak'
+                    : 'Restore All 105 Tweaks'}
+              </p>
+              <p className="mt-0.5 text-[11px] text-kx-muted">
+                {isIt
+                  ? 'Annulla tutte le modifiche al registro/servizi dai backup DPAPI.'
+                  : 'Reverts all registry & service tweaks from DPAPI backups.'}
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={troubleBusy !== null}
+            onClick={() =>
+              void runTroubleshoot('dism_sfc', async () => {
+                toast(
+                  isIt
+                    ? 'Avvio DISM RestoreHealth + SFC /scannow (può richiedere qualche minuto)...'
+                    : 'Running DISM RestoreHealth + SFC /scannow...',
+                  'info'
+                );
+                const res = await window.krovex?.cleaner.repairSystemFiles();
+                if (res?.ok) {
+                  toast(res.summary ?? 'Riparazione file di sistema completata!', 'success');
+                } else {
+                  toast(res?.error ?? 'Riparazione DISM/SFC non riuscita.', 'danger');
+                }
+              })
+            }
+            className="flex items-start gap-3 rounded-kx border border-kx-border bg-kx-bg/70 p-3 text-left transition-colors hover:border-kx-accent/60 hover:bg-kx-surface-hover disabled:opacity-50"
+          >
+            <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+            <div>
+              <p className="text-xs font-semibold text-kx-text">
+                {troubleBusy === 'dism_sfc'
+                  ? 'Riparazione DISM + SFC...'
+                  : isIt
+                    ? 'Ripara File di Sistema (DISM + SFC)'
+                    : 'Repair Windows Files (DISM + SFC)'}
+              </p>
+              <p className="mt-0.5 text-[11px] text-kx-muted">
+                {isIt
+                  ? 'Ripara file corrotti di Windows, freeze e schermate nere.'
+                  : 'Repairs corrupted Windows system files and freezes.'}
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={troubleBusy !== null}
+            onClick={() =>
+              void runTroubleshoot('net_reset', async () => {
+                const res = await window.krovex?.network.resetStack();
+                if (res?.ok) {
+                  toast(
+                    isIt
+                      ? 'Stack di rete (Winsock / TCP-IP / DNS) ripristinato! Consigliato riavvio.'
+                      : 'Network stack reset! Reboot recommended.',
+                    'success'
+                  );
+                } else {
+                  toast(res?.error ?? 'Reset rete non riuscito.', 'danger');
+                }
+              })
+            }
+            className="flex items-start gap-3 rounded-kx border border-kx-border bg-kx-bg/70 p-3 text-left transition-colors hover:border-kx-accent/60 hover:bg-kx-surface-hover disabled:opacity-50"
+          >
+            <Wifi className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+            <div>
+              <p className="text-xs font-semibold text-kx-text">
+                {troubleBusy === 'net_reset'
+                  ? 'Reset rete in corso...'
+                  : isIt
+                    ? 'Reset Completo Rete & DNS'
+                    : 'Full Network & DNS Reset'}
+              </p>
+              <p className="mt-0.5 text-[11px] text-kx-muted">
+                {isIt
+                  ? 'Ripristina Winsock, TCP/IP e svuota la cache DNS di Windows.'
+                  : 'Resets Winsock, TCP/IP stack and flushes DNS cache.'}
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={troubleBusy !== null}
+            onClick={() =>
+              void runTroubleshoot('fivem_repair', async () => {
+                const res = await window.krovex?.tweaks.repairFiveMPcCheck();
+                toast(
+                  res?.ready
+                    ? isIt
+                      ? 'FiveM PC-Check Guard: tutti i servizi verificati e pronti!'
+                      : 'FiveM PC-Check Guard: all services healthy!'
+                    : isIt
+                      ? 'Servizi FiveM PC-Check riparati.'
+                      : 'FiveM PC-Check services repaired.',
+                  'success'
+                );
+              })
+            }
+            className="flex items-start gap-3 rounded-kx border border-kx-border bg-kx-bg/70 p-3 text-left transition-colors hover:border-kx-accent/60 hover:bg-kx-surface-hover disabled:opacity-50"
+          >
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+            <div>
+              <p className="text-xs font-semibold text-kx-text">
+                {troubleBusy === 'fivem_repair'
+                  ? 'Verifica FiveM...'
+                  : isIt
+                    ? 'Verifica & Ripara FiveM PC-Check'
+                    : 'Verify & Repair FiveM PC-Check'}
+              </p>
+              <p className="mt-0.5 text-[11px] text-kx-muted">
+                {isIt
+                  ? 'Ripristina SysMain, DPS, EventLog, DiagTrack, BAM e Defender.'
+                  : 'Restores SysMain, DPS, EventLog, DiagTrack, BAM & Defender.'}
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={troubleBusy !== null}
+            onClick={() =>
+              void runTroubleshoot('reset_ui', async () => {
+                await window.krovex?.debloat.applyTaskbarSettings({
+                  style: 'default',
+                  alignment: 'center',
+                  cleanBar: false,
+                  autoHide: false,
+                });
+                await window.krovex?.debloat.uninstallKrovexStart();
+                toast(
+                  isIt
+                    ? 'Barra delle applicazioni e Menu Start Windows ripristinati!'
+                    : 'Windows Taskbar & Start Menu restored!',
+                  'success'
+                );
+              })
+            }
+            className="flex items-start gap-3 rounded-kx border border-kx-border bg-kx-bg/70 p-3 text-left transition-colors hover:border-kx-accent/60 hover:bg-kx-surface-hover disabled:opacity-50"
+          >
+            <Monitor className="mt-0.5 h-4 w-4 shrink-0 text-purple-400" />
+            <div>
+              <p className="text-xs font-semibold text-kx-text">
+                {troubleBusy === 'reset_ui'
+                  ? 'Ripristino Barra/Start...'
+                  : isIt
+                    ? 'Ripristina Barra & Menu Start Windows'
+                    : 'Restore Windows Taskbar & Start'}
+              </p>
+              <p className="mt-0.5 text-[11px] text-kx-muted">
+                {isIt
+                  ? 'Rimuove Krovex Start Menu e riporta la barra al default Windows.'
+                  : 'Removes Krovex Start Menu and resets Taskbar to default.'}
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={troubleBusy !== null}
+            onClick={() =>
+              void runTroubleshoot('export_diag', async () => {
+                const res = await window.krovex?.logs.exportDiagnostics();
+                if (res?.ok) {
+                  toast(
+                    isIt
+                      ? 'Report Diagnostico salvato! Allegalo nel ticket Discord.'
+                      : 'Diagnostic Report saved! Attach it to your Discord ticket.',
+                    'success'
+                  );
+                }
+              })
+            }
+            className="flex items-start gap-3 rounded-kx border border-kx-border bg-kx-bg/70 p-3 text-left transition-colors hover:border-kx-accent/60 hover:bg-kx-surface-hover disabled:opacity-50"
+          >
+            <FileText className="mt-0.5 h-4 w-4 shrink-0 text-kx-accent" />
+            <div>
+              <p className="text-xs font-semibold text-kx-text">
+                {troubleBusy === 'export_diag'
+                  ? 'Esportazione...'
+                  : isIt
+                    ? 'Esporta Report Diagnostico (.txt)'
+                    : 'Export Diagnostic Report (.txt)'}
+              </p>
+              <p className="mt-0.5 text-[11px] text-kx-muted">
+                {isIt
+                  ? 'Genera un file privacy-safe per assistenza rapida su Discord.'
+                  : 'Generates a privacy-safe support log for Discord tickets.'}
+              </p>
+            </div>
+          </button>
         </div>
       </Card>
     </div>
