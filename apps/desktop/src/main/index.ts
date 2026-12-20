@@ -52,6 +52,7 @@ import {
   toggleStartupItem,
 } from './cleanerService';
 import { OverlayWindowManager } from './services/overlayWindow';
+import { TrayPopoverManager, type TrayActionId } from './services/trayPopover';
 import { createWindowsRestorePoint, getBiosSystemInfo, rebootToBios } from './biosService';
 
 let mainWindow: BrowserWindow | null = null;
@@ -111,6 +112,7 @@ function createTrayIcon(): Electron.NativeImage {
 }
 
 let trayBoostActive = false;
+let trayPopover: TrayPopoverManager | null = null;
 
 function showAndNavigate(page?: string): void {
   if (!mainWindow) return;
@@ -124,7 +126,10 @@ function showAndNavigate(page?: string): void {
 
 function refreshTrayMenu(): void {
   if (!tray) return;
+  trayPopover?.pushState(trayBoostActive, telemetry?.getLatest() ?? null);
+}
 
+function handleTrayAction(action: TrayActionId): void {
   const requireAuthForTray = (): boolean => {
     if (!licenseClient?.isAuthorized()) {
       showAndNavigate();
@@ -138,6 +143,7 @@ function refreshTrayMenu(): void {
     try {
       const status = await helperClient.boostStart({ preset, closeApps: [] });
       trayBoostActive = status.active;
+      overlayManager.setBoostActive(status.active);
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('boost:status-changed', status);
       }
@@ -151,6 +157,7 @@ function refreshTrayMenu(): void {
     try {
       const status = await helperClient.boostStop();
       trayBoostActive = status.active;
+      overlayManager.setBoostActive(status.active);
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('boost:status-changed', status);
       }
@@ -160,99 +167,84 @@ function refreshTrayMenu(): void {
     }
   };
 
-  const menu = Menu.buildFromTemplate([
-    {
-      label: trayBoostActive ? 'Krovex · Smart Boost ACTIVE' : 'Krovex · Standby',
-      enabled: false,
-    },
-    { type: 'separator' },
-    {
-      label: 'Open Krovex  (Ctrl+Shift+K)',
-      click: () => showAndNavigate(),
-    },
-    {
-      label: 'Quick Jump',
-      submenu: [
-        { label: 'Dashboard', click: () => showAndNavigate('dashboard') },
-        { label: 'AI Auto-Config', click: () => showAndNavigate('autoconfig') },
-        { label: 'Tweaks & Presets', click: () => showAndNavigate('tweaks') },
-        { label: 'Hardware Tuning (GPU / Fan / IRQ)', click: () => showAndNavigate('tuning') },
-        { label: 'Games Library', click: () => showAndNavigate('games') },
-        { label: 'Disk & Ghost Cleaner', click: () => showAndNavigate('cleaner') },
-        { label: 'Network & DNS', click: () => showAndNavigate('network') },
-      ],
-    },
-    { type: 'separator' },
-    {
-      label: trayBoostActive ? 'Stop Smart Boost  (Ctrl+Shift+B)' : 'Start Competitive Boost  (Ctrl+Shift+B)',
-      click: () => void (trayBoostActive ? stopBoostNow() : startBoostPreset('competitive')),
-    },
-    {
-      label: 'Boost Presets',
-      submenu: [
-        { label: 'Competitive (Max FPS)', click: () => void startBoostPreset('competitive') },
-        { label: 'Balanced', click: () => void startBoostPreset('balanced') },
-        { label: 'Streaming (OBS / Discord Safe)', click: () => void startBoostPreset('streaming') },
-        { label: 'Laptop (Battery Safe)', click: () => void startBoostPreset('laptop') },
-      ],
-    },
-    { type: 'separator' },
-    {
-      label: 'FiveM PC-Check Guard (Verify & Repair)',
-      click: () => {
-        if (!requireAuthForTray()) return;
-        void helperClient.repairFiveMPcCheck().catch(() => {});
-        showAndNavigate('tweaks');
-      },
-    },
-    {
-      label: 'Clean RAM Standby Memory Now',
-      click: () => {
-        if (!requireAuthForTray()) return;
-        void cleanRamStandby().catch(() => {});
-      },
-    },
-    {
-      label: 'Quick Clean Temp & Shader Caches',
-      click: () => {
-        if (!requireAuthForTray()) return;
-        try {
-          runCleaner({
-            categoryIds: ['user_temp', 'gpu_shader_cache', 'fivem_cache'],
-            dryRun: false,
-          });
-        } catch {
-          // ignore
-        }
-        showAndNavigate('cleaner');
-      },
-    },
-    {
-      label: 'Remove Disconnected Ghost Devices',
-      click: () => {
-        if (!requireAuthForTray()) return;
-        void removeGhostDevices().catch(() => {});
-        showAndNavigate('cleaner');
-      },
-    },
-    {
-      label: 'Restore All Tweaks to Windows Defaults',
-      click: () => {
-        void helperClient.restoreAll().catch(() => {});
-        showAndNavigate('tweaks');
-      },
-    },
-    { type: 'separator' },
-    {
-      label: 'Quit Krovex',
-      click: () => {
-        isQuitting = true;
-        app.quit();
-      },
-    },
-  ]);
-
-  tray.setContextMenu(menu);
+  switch (action) {
+    case 'open':
+      showAndNavigate();
+      break;
+    case 'toggle-overlay': {
+      if (!requireAuthForTray()) return;
+      const visible = overlayManager.toggle();
+      if (visible) overlayManager.pushState(telemetry.getLatest());
+      break;
+    }
+    case 'boost-toggle':
+      void (trayBoostActive ? stopBoostNow() : startBoostPreset('competitive'));
+      break;
+    case 'preset-competitive':
+      void startBoostPreset('competitive');
+      break;
+    case 'preset-balanced':
+      void startBoostPreset('balanced');
+      break;
+    case 'preset-streaming':
+      void startBoostPreset('streaming');
+      break;
+    case 'preset-laptop':
+      void startBoostPreset('laptop');
+      break;
+    case 'fivem-repair':
+      if (!requireAuthForTray()) return;
+      void helperClient.repairFiveMPcCheck().catch(() => {});
+      showAndNavigate('tweaks');
+      break;
+    case 'clean-ram':
+      if (!requireAuthForTray()) return;
+      void cleanRamStandby().catch(() => {});
+      break;
+    case 'quick-clean':
+      if (!requireAuthForTray()) return;
+      try {
+        runCleaner({
+          categoryIds: ['user_temp', 'gpu_shader_cache', 'fivem_cache'],
+          dryRun: false,
+        });
+      } catch {
+        // ignore
+      }
+      showAndNavigate('cleaner');
+      break;
+    case 'ghost-clean':
+      if (!requireAuthForTray()) return;
+      void removeGhostDevices().catch(() => {});
+      showAndNavigate('cleaner');
+      break;
+    case 'restore-all':
+      void helperClient.restoreAll().catch(() => {});
+      showAndNavigate('tweaks');
+      break;
+    case 'jump-dashboard':
+      showAndNavigate('dashboard');
+      break;
+    case 'jump-tweaks':
+      showAndNavigate('tweaks');
+      break;
+    case 'jump-tuning':
+      showAndNavigate('tuning');
+      break;
+    case 'jump-bios':
+      showAndNavigate('bios');
+      break;
+    case 'jump-cleaner':
+      showAndNavigate('cleaner');
+      break;
+    case 'jump-network':
+      showAndNavigate('network');
+      break;
+    case 'quit':
+      isQuitting = true;
+      app.quit();
+      break;
+  }
 }
 
 function ensureTray(): void {
@@ -260,10 +252,17 @@ function ensureTray(): void {
     refreshTrayMenu();
     return;
   }
+  trayPopover = new TrayPopoverManager(handleTrayAction);
   tray = new Tray(createTrayIcon());
   tray.setToolTip('Krovex — Less latency. More control.');
-  refreshTrayMenu();
 
+  const togglePopover = () => {
+    if (!tray || !trayPopover) return;
+    trayPopover.toggle(tray, trayBoostActive, telemetry?.getLatest() ?? null);
+  };
+
+  tray.on('click', togglePopover);
+  tray.on('right-click', togglePopover);
   tray.on('double-click', () => showAndNavigate());
 }
 
@@ -1078,6 +1077,7 @@ if (!gotSingleInstanceLock) {
 
   app.on('before-quit', () => {
     isQuitting = true;
+    trayPopover?.destroy();
     overlayManager.destroy();
     cloudRemoteWorker?.stop();
     telemetry?.stop();
