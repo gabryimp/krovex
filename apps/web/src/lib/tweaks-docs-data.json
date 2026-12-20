@@ -106,15 +106,15 @@
   },
   {
     "id": "perf.reduce_visual_effects",
-    "title": "Optimize Visual Effects for Performance",
+    "title": "Visual Effects: Adjust for Best Performance",
     "category": "performance",
     "risk": "safe",
-    "recommended": false,
+    "recommended": true,
     "requiresReboot": false,
     "minWindowsBuild": 10240,
-    "description": "Sets Windows Explorer visual effects preset to Best Performance, reducing DWM animation overhead.",
-    "notes": "",
-    "stepCount": 1,
+    "description": "Automatically applies Windows 'Adjust for best performance' (VisualFXSetting=2, disables taskbar/window animations, Aero Peek, shadows, and drag preview).",
+    "notes": "Reversible via DPAPI backup. Font smoothing is preserved so text stays sharp.",
+    "stepCount": 8,
     "stepTypes": [
       "registry"
     ]

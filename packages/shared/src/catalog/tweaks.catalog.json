@@ -154,12 +154,13 @@
   {
     "id": "perf.reduce_visual_effects",
     "category": "performance",
-    "title": "Optimize Visual Effects for Performance",
-    "description": "Sets Windows Explorer visual effects preset to Best Performance, reducing DWM animation overhead.",
+    "title": "Visual Effects: Adjust for Best Performance",
+    "description": "Automatically applies Windows 'Adjust for best performance' (VisualFXSetting=2, disables taskbar/window animations, Aero Peek, shadows, and drag preview).",
     "risk": "safe",
-    "recommended": false,
+    "recommended": true,
     "requiresReboot": false,
     "minWindowsBuild": 10240,
+    "notes": "Reversible via DPAPI backup. Font smoothing is preserved so text stays sharp.",
     "steps": [
       {
         "type": "registry",
@@ -168,6 +169,62 @@
         "name": "VisualFXSetting",
         "valueType": "DWORD",
         "value": 2
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop\\WindowMetrics",
+        "name": "MinAnimate",
+        "valueType": "STRING",
+        "value": "0"
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop",
+        "name": "DragFullWindows",
+        "valueType": "STRING",
+        "value": "0"
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "TaskbarAnimations",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ListviewAlphaSelect",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "ListviewShadow",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\DWM",
+        "name": "EnableAeroPeek",
+        "valueType": "DWORD",
+        "value": 0
+      },
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Windows\\DWM",
+        "name": "AlwaysHibernateThumbnails",
+        "valueType": "DWORD",
+        "value": 0
       }
     ]
   },
