@@ -131,7 +131,7 @@ export class TelemetryService {
     void this.tick();
     this.timer = setInterval(() => {
       void this.tick();
-    }, 1000);
+    }, 2500);
   }
 
   stop(): void {
@@ -148,17 +148,19 @@ export class TelemetryService {
     const step = this.tickCount++;
 
     try {
-      // Fast 1s metrics
+      // Lightweight 2.5s metrics (avoid spawning heavy PowerShell/WMI processes every second)
       const [load, netStats, pingResult] = await Promise.all([
         si.currentLoad().catch(() => null),
         si.networkStats().catch(() => []),
-        this.pingOnce(this.pingHost),
+        step % 2 === 0
+          ? this.pingOnce(this.pingHost)
+          : Promise.resolve(this.pingWindow[this.pingWindow.length - 1] ?? { ok: false, ms: null }),
       ]);
 
-      // Heavier metrics throttled to keep total CPU overhead < 1%
+      // Heavier metrics heavily throttled so Krovex uses near-0% CPU while running/gaming
       const slowTasks: Promise<void>[] = [];
 
-      if (step % 3 === 0) {
+      if (step % 4 === 0) {
         slowTasks.push(
           this.readGpu().then((g) => {
             this.gpuCache = g;
@@ -166,7 +168,7 @@ export class TelemetryService {
         );
       }
 
-      if (step % 5 === 0) {
+      if (step % 6 === 0) {
         slowTasks.push(
           si
             .cpuTemperature()
@@ -178,7 +180,7 @@ export class TelemetryService {
         );
       }
 
-      if (step % 10 === 0) {
+      if (step % 12 === 0) {
         slowTasks.push(
           si
             .processes()
@@ -189,7 +191,7 @@ export class TelemetryService {
         );
       }
 
-      if (step % 15 === 0) {
+      if (step % 24 === 0) {
         slowTasks.push(
           si
             .fsSize()
@@ -210,7 +212,7 @@ export class TelemetryService {
         );
       }
 
-      if (step % 30 === 0) {
+      if (step % 36 === 0) {
         slowTasks.push(
           this.detectPowerPlan().then((plan) => {
             this.powerPlanCache = plan;

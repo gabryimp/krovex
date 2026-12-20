@@ -22,7 +22,7 @@ export class GameWatcher {
     if (this.timer) return;
     this.timer = setInterval(() => {
       void this.poll();
-    }, 3500);
+    }, 10000);
   }
 
   stop(): void {
