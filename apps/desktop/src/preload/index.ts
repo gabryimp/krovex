@@ -285,6 +285,10 @@ const bridge: KrovexBridge = {
     listInstallables: () => ipcRenderer.invoke('debloat:list-installables'),
     installItem: (itemId: string): Promise<{ ok: boolean; message?: string; error?: string }> =>
       ipcRenderer.invoke('debloat:install-item', itemId),
+    installKrovexStart: (): Promise<{ ok: boolean; message?: string; error?: string }> =>
+      ipcRenderer.invoke('debloat:install-krovex-start'),
+    uninstallKrovexStart: (): Promise<{ ok: boolean; message?: string; error?: string }> =>
+      ipcRenderer.invoke('debloat:uninstall-krovex-start'),
   },
 };
 

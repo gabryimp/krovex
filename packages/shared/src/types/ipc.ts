@@ -295,5 +295,7 @@ export interface KrovexBridge {
       }>
     >;
     installItem: (itemId: string) => Promise<{ ok: boolean; message?: string; error?: string }>;
+    installKrovexStart: () => Promise<{ ok: boolean; message?: string; error?: string }>;
+    uninstallKrovexStart: () => Promise<{ ok: boolean; message?: string; error?: string }>;
   };
 }

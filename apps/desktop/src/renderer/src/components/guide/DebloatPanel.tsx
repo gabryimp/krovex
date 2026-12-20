@@ -8,6 +8,7 @@ import {
   RotateCcw,
   ServerCog,
   ShieldAlert,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { Badge, Button, Card, toast } from '@/components/ui';
@@ -242,6 +243,34 @@ export function DebloatPanel() {
     }
   };
 
+  const handleInstallKrovexStart = async () => {
+    setBusyId('__krovex_start_install__');
+    try {
+      const res = await window.krovex.debloat.installKrovexStart();
+      if (res.ok) {
+        toast(res.message ?? 'Krovex Start Menu applicato!', 'success');
+      } else {
+        toast(res.error ?? 'Impossibile installare Krovex Start Menu.', 'danger');
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleUninstallKrovexStart = async () => {
+    setBusyId('__krovex_start_uninstall__');
+    try {
+      const res = await window.krovex.debloat.uninstallKrovexStart();
+      if (res.ok) {
+        toast(res.message ?? 'Menu Start di Windows ripristinato!', 'success');
+      } else {
+        toast(res.error ?? 'Impossibile ripristinare il Menu Start.', 'danger');
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const filteredInstallables = installables.filter((i) =>
     installCat === 'all' ? true : i.category === installCat
   );
@@ -320,6 +349,52 @@ export function DebloatPanel() {
             se sei sicuro di non usarli. I servizi possono essere ripristinati su <em>Manuale</em>{' '}
             in qualsiasi momento.
           </span>
+        </div>
+      </Card>
+
+      {/* Krovex Start Menu (Opt-in custom Start Menu with Krovex logo) */}
+      <Card className="border-kx-accent/35 bg-gradient-to-r from-kx-accent/10 via-kx-surface to-kx-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-kx border border-kx-accent/40 bg-kx-accent/15 text-kx-accent">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold text-white">Krovex Start Menu</h2>
+                <Badge variant="accent">Facoltativo · Logo Krovex</Badge>
+              </div>
+              <p className="mt-0.5 text-xs text-kx-muted">
+                Sostituisce il Menu Start di Windows con un menu rapido stile classico Dark e
+                pulsante Start personalizzato con il logo <strong>Krovex</strong>. 100% reversibile
+                in 1 click.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={busyId !== null}
+              onClick={() => void handleInstallKrovexStart()}
+            >
+              <Download className="h-3.5 w-3.5" />
+              {busyId === '__krovex_start_install__'
+                ? 'Installazione...'
+                : 'Installa Krovex Start'}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busyId !== null}
+              onClick={() => void handleUninstallKrovexStart()}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {busyId === '__krovex_start_uninstall__'
+                ? 'Ripristino...'
+                : 'Ripristina Start Windows'}
+            </Button>
+          </div>
         </div>
       </Card>
 

@@ -63,11 +63,13 @@ import {
 } from './biosService';
 import { runHardwareDiagnostics } from './diagnosticsService';
 import {
+  installKrovexStartMenu,
   installSoftwareItem,
   listInstallableSoftware,
   removeBloatApp,
   scanDebloatStatus,
   setDebloatServiceState,
+  uninstallKrovexStartMenu,
 } from './debloatService';
 
 function writeCrashLog(kind: string, err: unknown): void {
@@ -985,6 +987,14 @@ function registerIpcHandlers(): void {
       return { ok: false, error: 'ID software non valido.' };
     }
     return installSoftwareItem(itemId.trim());
+  });
+  ipcMain.handle('debloat:install-krovex-start', () => {
+    assertAuthorized();
+    return installKrovexStartMenu();
+  });
+  ipcMain.handle('debloat:uninstall-krovex-start', () => {
+    assertAuthorized();
+    return uninstallKrovexStartMenu();
   });
 }
 

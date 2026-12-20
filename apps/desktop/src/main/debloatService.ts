@@ -501,3 +501,173 @@ export async function installSoftwareItem(
     };
   }
 }
+
+export async function installKrovexStartMenu(): Promise<{
+  ok: boolean;
+  message?: string;
+  error?: string;
+}> {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Disponibile solo su Windows.' };
+  }
+
+  // 1. Install official Open-Shell engine via Winget (MIT)
+  try {
+    await execFileAsync(
+      'winget.exe',
+      [
+        'install',
+        '--id',
+        'Open-Shell.Open-Shell-Menu',
+        '--exact',
+        '--silent',
+        '--accept-package-agreements',
+        '--accept-source-agreements',
+      ],
+      { timeout: 180000, windowsHide: true, maxBuffer: 2 * 1024 * 1024 }
+    );
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err);
+    if (!/already installed|no applicable update|no newer package/i.test(raw)) {
+      if (/ENOENT|not recognized/i.test(raw)) {
+        return {
+          ok: false,
+          error: 'Winget non trovato. Aggiorna "Programma di installazione app" dal Microsoft Store.',
+        };
+      }
+      return {
+        ok: false,
+        error: `Impossibile installare il modulo Krovex Start Menu: ${raw.slice(0, 180)}`,
+      };
+    }
+  }
+
+  // 2. Generate 3-state (48x144) Krovex Start button PNG sprite & apply dark theme registry
+  const { app } = await import('electron');
+  const iconCandidates = app.isPackaged
+    ? [join(process.resourcesPath, 'icon.png')]
+    : [join(app.getAppPath(), 'build', 'icon.png'), join(process.cwd(), 'build', 'icon.png')];
+  const srcIcon = iconCandidates.find((p) => existsSync(p)) ?? '';
+  const outDir = join(process.env['LOCALAPPDATA'] ?? '', 'Krovex');
+  const spritePath = join(outDir, 'krovex-start-button.png');
+
+  const psScript = `
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+New-Item -ItemType Directory -Force -Path '${outDir.replace(/'/g, "''")}' | Out-Null
+
+$bmp = New-Object System.Drawing.Bitmap(48, 144)
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+$g.Clear([System.Drawing.Color]::Transparent)
+
+$srcPath = '${srcIcon.replace(/'/g, "''")}'
+$iconImg = $null
+if ($srcPath -and (Test-Path $srcPath)) {
+  $iconImg = [System.Drawing.Image]::FromFile($srcPath)
+}
+
+for ($i = 0; $i -lt 3; $i++) {
+  $y = $i * 48
+  # Frame 0: normal, Frame 1: crimson hover glow, Frame 2: pressed
+  if ($i -eq 1) {
+    $glowBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(75, 255, 75, 43))
+    $g.FillEllipse($glowBrush, 4, $y + 4, 40, 40)
+    $glowBrush.Dispose()
+  } elseif ($i -eq 2) {
+    $pressBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(120, 255, 75, 43))
+    $g.FillEllipse($pressBrush, 6, $y + 6, 36, 36)
+    $pressBrush.Dispose()
+  }
+
+  $pad = if ($i -eq 2) { 10 } else { 8 }
+  $size = 48 - ($pad * 2)
+  if ($null -ne $iconImg) {
+    $g.DrawImage($iconImg, $pad, $y + $pad, $size, $size)
+  } else {
+    $bgBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 75, 43))
+    $g.FillEllipse($bgBrush, $pad, $y + $pad, $size, $size)
+    $bgBrush.Dispose()
+  }
+}
+
+if ($null -ne $iconImg) { $iconImg.Dispose() }
+$g.Dispose()
+$bmp.Save('${spritePath.replace(/'/g, "''")}', [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
+
+$regPath = 'HKCU:\\Software\\OpenShell\\StartMenu\\Settings'
+New-Item -Path $regPath -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'EnableStartButton' -Value 1 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'StartButtonType' -Value 'CustomButton' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'StartButtonPath' -Value '${spritePath.replace(/'/g, "''")}' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'StartButtonSize' -Value 40 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'MenuStyle' -Value 'Win7' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'SkinW7' -Value 'Metro' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'SkinVariationW7' -Value 'Dark' -PropertyType String -Force | Out-Null
+
+$exe = 'C:\\Program Files\\Open-Shell\\StartMenu.exe'
+if (Test-Path $exe) {
+  Start-Process -FilePath $exe -ErrorAction SilentlyContinue
+}
+`.trim();
+
+  try {
+    await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+      { timeout: 25000, windowsHide: true }
+    );
+    return {
+      ok: true,
+      message: 'Krovex Start Menu installato con logo personalizzato Krovex!',
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message.slice(0, 180) : String(err),
+    };
+  }
+}
+
+export async function uninstallKrovexStartMenu(): Promise<{
+  ok: boolean;
+  message?: string;
+  error?: string;
+}> {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Disponibile solo su Windows.' };
+  }
+  try {
+    await execFileAsync('taskkill.exe', ['/f', '/im', 'StartMenu.exe'], {
+      timeout: 5000,
+      windowsHide: true,
+    }).catch(() => {});
+    await execFileAsync(
+      'winget.exe',
+      ['uninstall', '--id', 'Open-Shell.Open-Shell-Menu', '--exact', '--silent'],
+      { timeout: 120000, windowsHide: true }
+    ).catch(() => {});
+    await execFileAsync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        "Remove-Item -Path 'HKCU:\\Software\\OpenShell' -Recurse -Force -ErrorAction SilentlyContinue",
+      ],
+      { timeout: 10000, windowsHide: true }
+    ).catch(() => {});
+    return {
+      ok: true,
+      message: 'Menu Start originale di Windows ripristinato!',
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message.slice(0, 180) : String(err),
+    };
+  }
+}
