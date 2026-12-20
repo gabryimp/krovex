@@ -584,7 +584,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 New-Item -ItemType Directory -Force -Path '${outDir.replace(/'/g, "''")}' | Out-Null
 
-$bmp = New-Object System.Drawing.Bitmap(48, 144)
+$bmp = New-Object System.Drawing.Bitmap(56, 168)
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
 $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
@@ -596,25 +596,44 @@ if ($srcPath -and (Test-Path $srcPath)) {
   $iconImg = [System.Drawing.Image]::FromFile($srcPath)
 }
 
+function Add-RoundedRect($path, [float]$x, [float]$y, [float]$w, [float]$h, [float]$r) {
+  $d = $r * 2
+  $path.AddArc($x, $y, $d, $d, 180, 90)
+  $path.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
+  $path.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
+  $path.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
+  $path.CloseFigure()
+}
+
 for ($i = 0; $i -lt 3; $i++) {
-  $y = $i * 48
-  # Frame 0: normal, Frame 1: crimson hover glow, Frame 2: pressed
-  if ($i -eq 1) {
-    $glowBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(75, 255, 75, 43))
-    $g.FillEllipse($glowBrush, 4, $y + 4, 40, 40)
-    $glowBrush.Dispose()
-  } elseif ($i -eq 2) {
-    $pressBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(120, 255, 75, 43))
-    $g.FillEllipse($pressBrush, 6, $y + 6, 36, 36)
-    $pressBrush.Dispose()
+  $y = $i * 56
+  # Solid dark-obsidian rounded tile covering 100% of underlying Windows 11 Start button
+  $gp = New-Object System.Drawing.Drawing2D.GraphicsPath
+  Add-RoundedRect $gp 2 ($y + 2) 52 52 10
+
+  if ($i -eq 0) {
+    $tileBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 18, 21, 28))
+    $borderPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(95, 255, 77, 26), 1.5)
+  } elseif ($i -eq 1) {
+    $tileBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 28, 22, 24))
+    $borderPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(220, 255, 77, 26), 2.0)
+  } else {
+    $tileBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 40, 20, 18))
+    $borderPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 255, 107, 61), 2.2)
   }
 
-  $pad = if ($i -eq 2) { 10 } else { 8 }
-  $size = 48 - ($pad * 2)
+  $g.FillPath($tileBrush, $gp)
+  $g.DrawPath($borderPen, $gp)
+  $tileBrush.Dispose()
+  $borderPen.Dispose()
+  $gp.Dispose()
+
+  $pad = if ($i -eq 2) { 12 } else { 10 }
+  $size = 56 - ($pad * 2)
   if ($null -ne $iconImg) {
     $g.DrawImage($iconImg, $pad, $y + $pad, $size, $size)
   } else {
-    $bgBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 75, 43))
+    $bgBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 255, 77, 26))
     $g.FillEllipse($bgBrush, $pad, $y + $pad, $size, $size)
     $bgBrush.Dispose()
   }
@@ -640,10 +659,15 @@ New-Item -Path $regPath -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'EnableStartButton' -Value 1 -PropertyType DWord -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'StartButtonType' -Value 'CustomButton' -PropertyType String -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'StartButtonPath' -Value '${spritePath.replace(/'/g, "''")}' -PropertyType String -Force | Out-Null
-New-ItemProperty -Path $regPath -Name 'StartButtonSize' -Value 0 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'StartButtonSize' -Value 56 -PropertyType DWord -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'MenuStyle' -Value 'Win7' -PropertyType String -Force | Out-Null
-New-ItemProperty -Path $regPath -Name 'SkinW7' -Value 'Metro' -PropertyType String -Force | Out-Null
-New-ItemProperty -Path $regPath -Name 'SkinVariationW7' -Value 'Dark' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'SkinW7' -Value 'Midnight' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'SkinVariationW7' -Value '' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'EnableGlass' -Value 1 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'GlassOverride' -Value 1 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'GlassColor' -Value 0x14100C -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'GlassOpacity' -Value 94 -PropertyType DWord -Force | Out-Null
+New-ItemProperty -Path $regPath -Name 'ShowUserPicture' -Value 0 -PropertyType DWord -Force | Out-Null
 New-ItemProperty -Path $regPath -Name 'SkipMetro' -Value 1 -PropertyType DWord -Force | Out-Null
 
 $exe = 'C:\\Program Files\\Open-Shell\\StartMenu.exe'
