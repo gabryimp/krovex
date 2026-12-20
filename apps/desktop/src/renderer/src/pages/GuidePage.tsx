@@ -9,6 +9,7 @@ import {
   Cpu,
   ExternalLink,
   HardDrive,
+  Microchip,
   Monitor,
   Network,
   Printer,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Card, toast } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { BiosPage } from '@/pages/BiosPage';
 
 type SystemToolId =
   | 'device_manager'
@@ -194,6 +196,7 @@ const QUICK_TOOLS: Array<{ id: SystemToolId; label: string; icon: typeof Wrench 
 ];
 
 export function GuidePage() {
+  const [activeTab, setActiveTab] = useState<'maintenance' | 'bios'>('maintenance');
   const [checked, setChecked] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') as Record<string, boolean>;
@@ -279,6 +282,42 @@ export function GuidePage() {
 
   return (
     <div className="space-y-5 pb-10">
+      {/* Top Tab Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 rounded-kx border border-kx-border bg-kx-surface p-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('maintenance')}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-kx px-3.5 py-1.5 text-xs font-semibold transition-colors',
+              activeTab === 'maintenance'
+                ? 'bg-kx-accent text-white shadow-sm'
+                : 'text-kx-muted hover:bg-kx-surface-hover hover:text-kx-text'
+            )}
+          >
+            <BookOpenCheck className="h-3.5 w-3.5" />
+            Manutenzione &amp; Diagnostica
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('bios')}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-kx px-3.5 py-1.5 text-xs font-semibold transition-colors',
+              activeTab === 'bios'
+                ? 'bg-kx-accent text-white shadow-sm'
+                : 'text-kx-muted hover:bg-kx-surface-hover hover:text-kx-text'
+            )}
+          >
+            <Microchip className="h-3.5 w-3.5" />
+            Guida BIOS / UEFI
+          </button>
+        </div>
+      </div>
+
+      {activeTab === 'bios' ? (
+        <BiosPage />
+      ) : (
+        <>
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -545,6 +584,8 @@ export function GuidePage() {
           );
         })}
       </div>
+        </>
+      )}
     </div>
   );
 }
