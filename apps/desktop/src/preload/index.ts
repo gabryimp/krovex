@@ -4,6 +4,7 @@ import type {
   AppInfo,
   AppSettings,
   AuditLogEntry,
+  BiosSystemInfo,
   BenchmarkPair,
   BenchmarkSnapshot,
   BoostStartRequest,
@@ -243,6 +244,11 @@ const bridge: KrovexBridge = {
       ipcRenderer.invoke('tuning:interrupts-auto'),
     resetInterruptDevice: (instanceId: string): Promise<InterruptActionResult> =>
       ipcRenderer.invoke('tuning:interrupts-reset', instanceId),
+  },
+  bios: {
+    getInfo: (): Promise<BiosSystemInfo> => ipcRenderer.invoke('bios:get-info'),
+    rebootToUefi: (): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('bios:reboot-uefi'),
   },
 };
 

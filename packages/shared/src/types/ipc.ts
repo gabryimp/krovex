@@ -50,6 +50,7 @@ import type {
   PciInterruptApplyRequest,
   PciInterruptDevice,
 } from '../schemas/tuning.schema.js';
+import type { BiosSystemInfo } from '../schemas/bios.schema.js';
 
 export interface AppInfo {
   name: string;
@@ -217,5 +218,9 @@ export interface KrovexBridge {
     applyInterruptPolicy: (req: PciInterruptApplyRequest) => Promise<InterruptActionResult>;
     autoOptimizeInterrupts: () => Promise<InterruptActionResult>;
     resetInterruptDevice: (instanceId: string) => Promise<InterruptActionResult>;
+  };
+  bios: {
+    getInfo: () => Promise<BiosSystemInfo>;
+    rebootToUefi: () => Promise<{ ok: boolean; error?: string }>;
   };
 }

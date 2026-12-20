@@ -4,6 +4,7 @@ export type NavPageId =
   | 'boost'
   | 'tweaks'
   | 'tuning'
+  | 'bios'
   | 'network'
   | 'route'
   | 'cleaner'
@@ -18,6 +19,7 @@ export const NAV_PAGE_IDS: readonly NavPageId[] = [
   'boost',
   'tweaks',
   'tuning',
+  'bios',
   'network',
   'route',
   'cleaner',

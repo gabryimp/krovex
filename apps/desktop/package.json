@@ -6,6 +6,7 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
+    "dev:bypass": "node -e \"const cp=require('child_process');const p=cp.spawn('pnpm',['dev'],{stdio:'inherit',shell:true,env:{...process.env,KROVEX_DEV_BYPASS_AUTH:'1'}});p.on('exit',c=>process.exit(c??0))\"",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "package:win": "electron-vite build && electron-builder --config electron-builder.yml --win nsis --x64",

@@ -8,6 +8,7 @@ export const fr = {
     boost: 'Boost',
     tweaks: 'Optimisations',
     tuning: 'Tuning',
+    bios: 'Guide BIOS',
     network: 'Réseau',
     route: 'Route',
     cleaner: 'Nettoyeur',

@@ -12,6 +12,7 @@ import { AutoConfigPage } from '@/pages/AutoConfigPage';
 import { BoostPage } from '@/pages/BoostPage';
 import { TweaksPage } from '@/pages/TweaksPage';
 import { TuningPage } from '@/pages/TuningPage';
+import { BiosPage } from '@/pages/BiosPage';
 import { NetworkPage } from '@/pages/NetworkPage';
 import { RoutePage } from '@/pages/RoutePage';
 import { CleanerPage } from '@/pages/CleanerPage';
@@ -30,6 +31,7 @@ const PAGE_COMPONENTS: Record<NavPageId, () => JSX.Element> = {
   boost: BoostPage,
   tweaks: TweaksPage,
   tuning: TuningPage,
+  bios: BiosPage,
   network: NetworkPage,
   route: RoutePage,
   cleaner: CleanerPage,
