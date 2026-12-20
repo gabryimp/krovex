@@ -222,5 +222,6 @@ export interface KrovexBridge {
   bios: {
     getInfo: () => Promise<BiosSystemInfo>;
     rebootToUefi: () => Promise<{ ok: boolean; error?: string }>;
+    createRestorePoint: () => Promise<{ ok: boolean; error?: string }>;
   };
 }

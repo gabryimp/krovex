@@ -25,6 +25,30 @@ export const SLASH_COMMANDS = [
     .setDescription('Domande frequenti su Krovex, FiveM PC-Check, sicurezza e licenze'),
 
   new SlashCommandBuilder()
+    .setName('docs')
+    .setDescription('Apri la Mega Guida Krovex (145 schede: 100 tweak, BIOS/UEFI e tutorial)'),
+
+  new SlashCommandBuilder()
+    .setName('vouch')
+    .setDescription('Lascia una recensione verificata su Krovex')
+    .setDMPermission(false)
+    .addIntegerOption((opt) =>
+      opt
+        .setName('stelle')
+        .setDescription('Valutazione da 1 a 5 stelle')
+        .setRequired(true)
+        .setMinValue(1)
+        .setMaxValue(5)
+    )
+    .addStringOption((opt) =>
+      opt
+        .setName('recensione')
+        .setDescription('Racconta come ti trovi con Krovex (FPS, latenza, supporto)')
+        .setRequired(true)
+        .setMaxLength(500)
+    ),
+
+  new SlashCommandBuilder()
     .setName('ticket')
     .setDescription('Apri un ticket privato di assistenza o acquisto')
     .setDMPermission(false)

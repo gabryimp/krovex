@@ -1,6 +1,7 @@
 import { createHmac } from 'crypto';
 import {
   ActionRowBuilder,
+  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ChannelType,
@@ -419,6 +420,47 @@ async function setupServer(guild: Guild): Promise<string> {
 async function handleCommand(interaction: ChatInputCommandInteraction): Promise<void> {
   const { commandName } = interaction;
 
+  if (commandName === 'docs') {
+    const docsEmbed = new EmbedBuilder()
+      .setColor(BRAND_ACCENT)
+      .setTitle('Krovex Mega Guida & Docs (145 Schede)')
+      .setDescription(
+        `Consulta il manuale completo con tutti i **100 tweak Windows**, guida **BIOS/UEFI** (ASUS / MSI / Gigabyte / ASRock), tutorial **FiveM / Valorant / CS2 / Fortnite** e salvataggio PDF:\n\n**${WEB_URL}/docs**`
+      )
+      .setFooter({ text: 'Krovex · Ottimizzazione PC Gaming' });
+    await interaction.reply({ embeds: [docsEmbed], ephemeral: true });
+    return;
+  }
+
+  if (commandName === 'vouch') {
+    const stars = interaction.options.getInteger('stelle', true);
+    const review = interaction.options.getString('recensione', true).trim();
+    const starText = '⭐'.repeat(stars) + '☆'.repeat(5 - stars);
+    const vouchEmbed = new EmbedBuilder()
+      .setColor(stars >= 4 ? BRAND_SUCCESS : BRAND_WARNING)
+      .setTitle(`Nuova Recensione · ${starText}`)
+      .setDescription(`"${review}"`)
+      .addFields({ name: 'Utente', value: `<@${interaction.user.id}>`, inline: true })
+      .setTimestamp();
+
+    const feedbackChannel = interaction.guild?.channels.cache.find(
+      (c) =>
+        c.type === ChannelType.GuildText &&
+        (c.name.includes('feedback') || c.name.includes('recensioni') || c.name.includes('vouch'))
+    ) as TextChannel | undefined;
+
+    if (feedbackChannel) {
+      await feedbackChannel.send({ embeds: [vouchEmbed] });
+      await interaction.reply({
+        content: `Grazie per la tua recensione! Pubblicata in <#${feedbackChannel.id}>.`,
+        ephemeral: true,
+      });
+    } else {
+      await interaction.reply({ embeds: [vouchEmbed] });
+    }
+    return;
+  }
+
   if (commandName === 'faq') {
     await interaction.reply({ embeds: [buildFaqEmbed()], ephemeral: true });
     return;
@@ -781,7 +823,34 @@ async function handleButton(interaction: ButtonInteraction): Promise<void> {
       await interaction.reply({ content: 'Questo pulsante funziona solo nei canali ticket.', ephemeral: true });
       return;
     }
-    await interaction.reply({ content: 'Chiusura del ticket tra 3 secondi...', ephemeral: true });
+    await interaction.reply({ content: 'Salvataggio trascrizione e chiusura ticket tra 3 secondi...', ephemeral: true });
+    try {
+      const textCh = ch as TextChannel;
+      const messages = await textCh.messages.fetch({ limit: 100 });
+      const lines = [...messages.values()]
+        .reverse()
+        .map(
+          (m) =>
+            `[${m.createdAt.toISOString()}] ${m.author.tag}: ${m.content || '(embed/allegato)'}`
+        );
+      const buffer = Buffer.from(lines.join('\n') || 'Ticket vuoto.', 'utf8');
+      const attachment = new AttachmentBuilder(buffer, { name: `${textCh.name}-transcript.txt` });
+
+      const logChannel = interaction.guild?.channels.cache.find(
+        (c) =>
+          c.type === ChannelType.GuildText &&
+          (c.name.includes('log-ticket') || c.name.includes('staff-log') || c.name.includes('audit'))
+      ) as TextChannel | undefined;
+
+      if (logChannel) {
+        await logChannel.send({
+          content: `Trascrizione ticket **#${textCh.name}** chiuso da <@${interaction.user.id}> (${lines.length} messaggi).`,
+          files: [attachment],
+        });
+      }
+    } catch {
+      // non bloccare la chiusura se non riesce a leggere la cronologia
+    }
     setTimeout(() => {
       void ch.delete().catch(() => {});
     }, 3000);

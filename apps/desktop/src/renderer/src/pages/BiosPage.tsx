@@ -212,6 +212,7 @@ export function BiosPage() {
   const [vendor, setVendor] = useState<BoardVendor>('ASUS');
   const [confirmReboot, setConfirmReboot] = useState(false);
   const [rebooting, setRebooting] = useState(false);
+  const [creatingRestore, setCreatingRestore] = useState(false);
   const [checked, setChecked] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem(CHECKLIST_STORAGE_KEY) || '{}') as Record<
@@ -257,6 +258,22 @@ export function BiosPage() {
     [checked]
   );
 
+  const handleCreateRestorePoint = async () => {
+    setCreatingRestore(true);
+    try {
+      const res = await window.krovex.bios.createRestorePoint();
+      if (res.ok) {
+        toast('Punto di ripristino Windows creato con successo!', 'success');
+      } else {
+        toast(res.error ?? 'Impossibile creare il punto di ripristino.', 'danger');
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Errore punto di ripristino', 'danger');
+    } finally {
+      setCreatingRestore(false);
+    }
+  };
+
   const handleReboot = async () => {
     setRebooting(true);
     try {
@@ -295,6 +312,15 @@ export function BiosPage() {
           <Button variant="secondary" size="sm" onClick={() => void loadInfo()} disabled={loading}>
             <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
             Aggiorna
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleCreateRestorePoint()}
+            disabled={creatingRestore}
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {creatingRestore ? 'Creazione...' : 'Punto di ripristino'}
           </Button>
           <Button variant="primary" size="sm" onClick={() => setConfirmReboot(true)}>
             <Power className="h-3.5 w-3.5" />

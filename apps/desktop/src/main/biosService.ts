@@ -236,3 +236,32 @@ export async function rebootToBios(): Promise<{ ok: boolean; error?: string }> {
     };
   }
 }
+
+export async function createWindowsRestorePoint(): Promise<{ ok: boolean; error?: string }> {
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'Disponibile solo su Windows.' };
+  }
+  try {
+    await execFileAsync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        "Checkpoint-Computer -Description 'Krovex Safety Backup' -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop",
+      ],
+      { timeout: 60000, windowsHide: true }
+    );
+    return { ok: true };
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err);
+    const needsAdmin = /access is denied|accesso negato|administrator|elevation/i.test(raw);
+    return {
+      ok: false,
+      error: needsAdmin
+        ? 'Servono privilegi di Amministratore per creare un punto di ripristino Windows.'
+        : `Impossibile creare il punto di ripristino: ${raw.slice(0, 180)}`,
+    };
+  }
+}

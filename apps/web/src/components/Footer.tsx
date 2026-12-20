@@ -29,6 +29,9 @@ export function Footer() {
           <Link href="/docs" className="hover:text-kx-text">
             Docs
           </Link>
+          <Link href="/status" className="hover:text-kx-text">
+            Status
+          </Link>
           <Link href="/account" className="hover:text-kx-text">
             {copy.footer.account}
           </Link>

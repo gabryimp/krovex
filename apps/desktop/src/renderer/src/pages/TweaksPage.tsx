@@ -225,6 +225,27 @@ export function TweaksPage() {
     }
   };
 
+  const handleRestoreCategory = async (cat: TweakCategory) => {
+    if (!window.krovex) return;
+    const targets = tweaks.filter((tw) => tw.category === cat && tw.applied);
+    if (targets.length === 0) {
+      toast(`No active tweaks in ${cat}`, 'info');
+      return;
+    }
+    setBusyId('__restore_cat__');
+    try {
+      let okCount = 0;
+      for (const tw of targets) {
+        const res = await window.krovex.tweaks.revert(tw.id);
+        if (res.ok) okCount += 1;
+      }
+      toast(`Ripristinati ${okCount} tweak nella categoria ${cat}`, 'success');
+      await refresh();
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleExportPreset = async () => {
     if (!window.krovex) return;
     const res = await window.krovex.presets.exportCurrent('Krovex Competitive Preset');
@@ -477,6 +498,17 @@ export function TweaksPage() {
             <RotateCcw className="h-3.5 w-3.5" />
             {t('pages.tweaks.restoreAll')} ({backedUpCount})
           </Button>
+          {category !== 'all' && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busyId !== null}
+              onClick={() => void handleRestoreCategory(category)}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Ripristina {category}
+            </Button>
+          )}
           <Button
             size="sm"
             disabled={pendingRecommended.length === 0 || busyId !== null}

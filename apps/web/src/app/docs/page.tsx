@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -72,6 +72,28 @@ export default function DocsPage() {
   const [tweakCategory, setTweakCategory] = useState<'all' | 'performance' | 'network' | 'privacy'>('all');
   const [tweakRisk, setTweakRisk] = useState<'all' | 'safe' | 'moderate' | 'advanced'>('all');
   const [onlyRecommended, setOnlyRecommended] = useState(false);
+  const [checkedGuides, setCheckedGuides] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('krovex_docs_bios_checklist_v1');
+      if (raw) setCheckedGuides(JSON.parse(raw) as Record<string, boolean>);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleGuideCheck = (id: string) => {
+    setCheckedGuides((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        localStorage.setItem('krovex_docs_bios_checklist_v1', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const totalPages = GUIDE_SECTIONS.length + TWEAKS_DATA.length;
 
@@ -294,13 +316,30 @@ export default function DocsPage() {
                 <article
                   key={sec.id}
                   id={sec.id}
-                  className="rounded-xl border border-kx-border bg-kx-surface/90 p-5"
+                  className={`rounded-xl border p-5 transition-colors ${
+                    sec.chapter === 'bios' && checkedGuides[sec.id]
+                      ? 'border-emerald-500/35 bg-emerald-500/[0.05]'
+                      : 'border-kx-border bg-kx-surface/90'
+                  }`}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded border border-kx-accent/35 bg-kx-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-kx-accent">
-                      {sec.badge}
-                    </span>
-                    <span className="font-mono text-[11px] text-kx-muted">{sec.readTime}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded border border-kx-accent/35 bg-kx-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-kx-accent">
+                        {sec.badge}
+                      </span>
+                      <span className="font-mono text-[11px] text-kx-muted">{sec.readTime}</span>
+                    </div>
+                    {sec.chapter === 'bios' && (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-kx-border bg-kx-bg px-2 py-0.5 text-[11px] text-kx-text print:hidden">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(checkedGuides[sec.id])}
+                          onChange={() => toggleGuideCheck(sec.id)}
+                          className="accent-[#FF4B2B]"
+                        />
+                        {checkedGuides[sec.id] ? 'Fatto' : 'Segna come fatto'}
+                      </label>
+                    )}
                   </div>
                   <h3 className="mt-2 text-lg font-bold text-white">{sec.title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-kx-muted">{sec.summary}</p>

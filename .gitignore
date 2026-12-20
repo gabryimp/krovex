@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-installer/
+apps/desktop/resources/
 out/
 build/
 .next/

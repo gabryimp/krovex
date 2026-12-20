@@ -249,6 +249,8 @@ const bridge: KrovexBridge = {
     getInfo: (): Promise<BiosSystemInfo> => ipcRenderer.invoke('bios:get-info'),
     rebootToUefi: (): Promise<{ ok: boolean; error?: string }> =>
       ipcRenderer.invoke('bios:reboot-uefi'),
+    createRestorePoint: (): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('bios:create-restore-point'),
   },
 };
 

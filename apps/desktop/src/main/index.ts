@@ -52,7 +52,7 @@ import {
   toggleStartupItem,
 } from './cleanerService';
 import { OverlayWindowManager } from './services/overlayWindow';
-import { getBiosSystemInfo, rebootToBios } from './biosService';
+import { createWindowsRestorePoint, getBiosSystemInfo, rebootToBios } from './biosService';
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -903,9 +903,10 @@ function registerIpcHandlers(): void {
     return helperClient.resetInterruptDevice(instanceId.trim());
   });
 
-  // BIOS Guide (read-only detection + 1-click UEFI reboot)
+  // BIOS Guide (read-only detection + 1-click UEFI reboot + restore point)
   ipcMain.handle('bios:get-info', () => getBiosSystemInfo());
   ipcMain.handle('bios:reboot-uefi', () => rebootToBios());
+  ipcMain.handle('bios:create-restore-point', () => createWindowsRestorePoint());
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
