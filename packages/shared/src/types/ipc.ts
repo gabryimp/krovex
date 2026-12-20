@@ -97,6 +97,7 @@ export interface KrovexBridge {
     minimize: () => Promise<void>;
     toggleMaximize: () => Promise<boolean>;
     close: () => Promise<void>;
+    quit: () => Promise<void>;
     getState: () => Promise<WindowState>;
     onStateChange: (callback: (state: WindowState) => void) => () => void;
     onNavigate: (callback: (page: string) => void) => () => void;

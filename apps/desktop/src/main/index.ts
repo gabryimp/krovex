@@ -272,6 +272,8 @@ function handleTrayAction(action: TrayActionId): void {
       break;
     case 'quit':
       isQuitting = true;
+      tray?.destroy();
+      tray = null;
       app.quit();
       break;
   }
@@ -435,6 +437,13 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('window:close', () => {
     mainWindow?.close();
+  });
+
+  ipcMain.handle('window:quit', () => {
+    isQuitting = true;
+    tray?.destroy();
+    tray = null;
+    app.quit();
   });
 
   ipcMain.handle('window:get-state', () => ({
@@ -1003,6 +1012,13 @@ if (!gotSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
+    if (argv.includes('--quit')) {
+      isQuitting = true;
+      tray?.destroy();
+      tray = null;
+      app.quit();
+      return;
+    }
     const deepLink = argv.find((arg) => arg.startsWith('krovex://'));
     if (deepLink) {
       handleDeepLinkUrl(deepLink);
@@ -1119,6 +1135,24 @@ if (!gotSingleInstanceLock) {
     createWindow();
 
     ensureTray();
+
+    // Windows Taskbar JumpList: allow permanent quit right from the taskbar icon
+    if (process.platform === 'win32') {
+      try {
+        app.setUserTasks([
+          {
+            program: process.execPath,
+            arguments: '--quit',
+            iconPath: process.execPath,
+            iconIndex: 0,
+            title: 'Chiudi Krovex permanentemente',
+            description: 'Chiude Krovex e tutti i servizi in background',
+          },
+        ]);
+      } catch {
+        // ignore in dev mode
+      }
+    }
 
     // Register global gaming hotkeys
     try {

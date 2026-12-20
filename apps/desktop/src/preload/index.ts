@@ -53,6 +53,7 @@ const bridge: KrovexBridge = {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
     close: () => ipcRenderer.invoke('window:close'),
+    quit: () => ipcRenderer.invoke('window:quit'),
     getState: () => ipcRenderer.invoke('window:get-state'),
     onStateChange: (callback: (state: WindowState) => void) => {
       const listener = (_event: Electron.IpcRendererEvent, state: WindowState) => {

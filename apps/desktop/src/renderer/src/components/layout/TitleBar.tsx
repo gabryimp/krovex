@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy, Cpu, Minus, Square, Wifi, X, Zap } from 'lucide-react';
+import { Copy, Cpu, Minus, Power, Square, Wifi, X, Zap } from 'lucide-react';
 import { LiveDot } from '@/components/ui';
 import { useAppStore } from '@/store/useAppStore';
 import { useTelemetryStore } from '@/store/useTelemetryStore';
@@ -85,6 +85,16 @@ export function TitleBar() {
       )}
 
       <div className="app-no-drag flex items-center gap-1">
+        <button
+          type="button"
+          title="Chiudi Krovex permanentemente (esci anche dalla Tray)"
+          aria-label="Chiudi Krovex permanentemente"
+          onClick={() => void window.krovex?.window.quit()}
+          className="flex h-7 items-center gap-1 rounded px-2 text-[10px] font-medium text-kx-muted transition-colors hover:bg-red-500/15 hover:text-red-400"
+        >
+          <Power className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Esci</span>
+        </button>
         <button
           type="button"
           onClick={() => void window.krovex?.window.minimize()}

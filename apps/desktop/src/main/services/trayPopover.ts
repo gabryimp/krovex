@@ -394,7 +394,7 @@ function buildPopoverHtml(): string {
 
       <div class="footer">
         <button class="f-btn" onclick="go('restore-all')">Ripristina Tweaks</button>
-        <button class="f-btn quit" onclick="go('quit')">Esci</button>
+        <button class="f-btn quit" onclick="go('quit')">Chiudi del tutto</button>
       </div>
     </div>
   </div>
