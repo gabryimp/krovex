@@ -94,4 +94,4 @@ dotnet test apps/helper.tests/Krovex.Helper.Tests.csproj
 - **API Backend:** Render.com Docker (`https://krovex-api.onrender.com`)
 - **Sito Web:** Vercel Hobby (`https://krovex-tau.vercel.app`, Root Directory: `apps/web`)
 - **Download Installer:** GitHub Releases (`Krovex-Setup-0.1.0.exe`)
-- **Ultimo SHA-256 verificato:** `646BFAD847128DC572860A56BCBE3335DC9FC83BE5209455A949BA4F8C9C4E7E`
+- **Ultimo SHA-256 verificato:** `5127A089FE8E360B91243701E83768104841DA5F15DB07D066B2D7A8A089E162`

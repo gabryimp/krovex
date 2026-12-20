@@ -2,6 +2,7 @@
   "name": "@krovex/desktop",
   "version": "0.1.0",
   "private": true,
+  "author": "Krovex Di Gabriele Impalà",
   "description": "Krovex Desktop Application",
   "main": "./out/main/index.js",
   "scripts": {

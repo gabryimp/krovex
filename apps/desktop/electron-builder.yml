@@ -1,6 +1,6 @@
 appId: gg.krovex.desktop
 productName: Krovex
-copyright: Copyright © 2026 Krovex
+copyright: Copyright © 2026 Krovex Di Gabriele Impalà
 asar: true
 directories:
   buildResources: build
