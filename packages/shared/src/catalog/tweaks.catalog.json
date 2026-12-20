@@ -2365,5 +2365,175 @@
         "value": 1
       }
     ]
+  },
+  {
+    "id": "perf.keyboard_data_queue",
+    "category": "performance",
+    "title": "Optimize Keyboard Data Queue Size (32)",
+    "description": "Tightens the Windows keyboard driver input buffer for snappier key response while remaining safe for 1000Hz–8000Hz keyboards.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Reversible via DPAPI backup. Reboot required to take effect.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Services\\kbdclass\\Parameters",
+        "name": "KeyboardDataQueueSize",
+        "valueType": "DWORD",
+        "value": 32
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_dynamic_lighting",
+    "category": "performance",
+    "title": "Disable Windows 11 Dynamic Lighting",
+    "description": "Stops Windows from continuously polling USB RGB keyboards and mice in the background.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 22621,
+    "notes": "Reduces subtle USB/CPU overhead during gaming.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Software\\Microsoft\\Lighting",
+        "name": "AmbientLightingEnabled",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_window_animations",
+    "category": "performance",
+    "title": "Disable Window Minimize/Maximize Animations",
+    "description": "Removes DWM minimize/restore transition animations for instant Alt-Tab without compositor hitches.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Sign out or reboot for full effect.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop\\WindowMetrics",
+        "name": "MinAnimate",
+        "valueType": "STRING",
+        "value": "0"
+      }
+    ]
+  },
+  {
+    "id": "perf.ntfs_memory_usage_high",
+    "category": "performance",
+    "title": "High NTFS Metadata Cache (Texture Streaming)",
+    "description": "Raises the NTFS paged-pool cache (NtfsMemoryUsage=2) for smoother asset and map streaming in FiveM, Warzone, and open-world games.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": true,
+    "minWindowsBuild": 10240,
+    "notes": "Recommended for PCs with 16 GB+ RAM.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+        "name": "NtfsMemoryUsage",
+        "valueType": "DWORD",
+        "value": 2
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_menu_show_delay",
+    "category": "performance",
+    "title": "Instant Context Menu Response (MenuShowDelay=0)",
+    "description": "Removes the artificial 400ms Windows hover delay when opening desktop and app menus.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Takes full effect after sign-out or reboot.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKCU",
+        "path": "Control Panel\\Desktop",
+        "name": "MenuShowDelay",
+        "valueType": "STRING",
+        "value": "0"
+      }
+    ]
+  },
+  {
+    "id": "perf.disable_gamebar_presence",
+    "category": "performance",
+    "title": "Disable GameBar Presence Writer Hook",
+    "description": "Stops the background Xbox GameBar PresenceWriter from hooking into games when launching FiveM, CS2, or VALORANT.",
+    "risk": "safe",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Does not affect anti-cheat or FiveM PC-Check services.",
+    "steps": [
+      {
+        "type": "registry",
+        "hive": "HKLM",
+        "path": "SOFTWARE\\Microsoft\\WindowsRuntime\\ActivatableClassId\\Windows.Gaming.GameBar.PresenceServer.Internal.PresenceWriter",
+        "name": "ActivationType",
+        "valueType": "DWORD",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "net.disable_eee",
+    "category": "network",
+    "title": "Disable Energy Efficient Ethernet (EEE)",
+    "description": "Turns off Ethernet power-saving sleep states (*EEE / Green Ethernet) to eliminate micro-pauses and sudden ping spikes.",
+    "risk": "safe",
+    "recommended": true,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Applied safely across active network adapters with DPAPI backup.",
+    "steps": [
+      {
+        "type": "nic_registry",
+        "name": "*EEE",
+        "valueType": "STRING",
+        "value": "0"
+      },
+      {
+        "type": "nic_registry",
+        "name": "EnableGreenEthernet",
+        "valueType": "STRING",
+        "value": "0"
+      }
+    ]
+  },
+  {
+    "id": "net.disable_flow_control",
+    "category": "network",
+    "title": "Disable NIC Flow Control",
+    "description": "Prevents the network adapter from pausing outgoing/incoming packets during bursts to keep game frame pacing and ping consistent.",
+    "risk": "moderate",
+    "recommended": false,
+    "requiresReboot": false,
+    "minWindowsBuild": 10240,
+    "notes": "Best on wired Ethernet connections.",
+    "steps": [
+      {
+        "type": "nic_registry",
+        "name": "*FlowControl",
+        "valueType": "STRING",
+        "value": "0"
+      }
+    ]
   }
 ]

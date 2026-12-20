@@ -140,14 +140,22 @@ export function TweaksPage() {
   };
 
   const handleToggle = async (item: TweakWithState, nextEnabled: boolean) => {
-    if (!window.krovex) return;
+    if (!window.krovex || busyId === item.id) return;
+    const prevApplied = item.applied;
     setBusyId(item.id);
+    // Instant optimistic toggle feedback
+    setTweaks((prev) =>
+      prev.map((t) => (t.id === item.id ? { ...t, applied: nextEnabled } : t))
+    );
     try {
       const res = nextEnabled
         ? await window.krovex.tweaks.apply(item.id)
         : await window.krovex.tweaks.revert(item.id);
 
       if (!res.ok) {
+        setTweaks((prev) =>
+          prev.map((t) => (t.id === item.id ? { ...t, applied: prevApplied } : t))
+        );
         toast(res.error ?? 'Operation failed', 'danger');
       } else {
         trackDesktopEvent('tweak', `${nextEnabled ? 'apply' : 'revert'}:${item.id}`);
@@ -159,6 +167,11 @@ export function TweaksPage() {
         );
       }
       await refresh();
+    } catch {
+      setTweaks((prev) =>
+        prev.map((t) => (t.id === item.id ? { ...t, applied: prevApplied } : t))
+      );
+      toast('Failed to communicate with Krovex Helper', 'danger');
     } finally {
       setBusyId(null);
     }
